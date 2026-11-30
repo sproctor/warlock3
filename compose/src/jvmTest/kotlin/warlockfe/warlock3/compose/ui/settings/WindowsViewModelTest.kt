@@ -7,10 +7,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
 import warlockfe.warlock3.compose.AppContainer
 import warlockfe.warlock3.compose.deleteTestDir
 import warlockfe.warlock3.compose.testAppContainer
@@ -34,7 +34,9 @@ class WindowsViewModelTest {
     @BeforeTest
     fun setUp() {
         dir = Files.createTempDirectory("windows-view-model-test")
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        // runTest takes this dispatcher's scheduler, so the view model's collection only runs when the
+        // test suspends, never between two of its lines.
+        Dispatchers.setMain(StandardTestDispatcher())
     }
 
     @AfterTest
@@ -64,16 +66,17 @@ class WindowsViewModelTest {
         )[WindowsViewModel::class]
 
     private suspend fun WindowsViewModel.loadedFor(characterId: String): CharacterWindowSettings =
-        withTimeout(10_000) { windowSettings.filterNotNull().first { it.characterId == characterId } }
+        windowSettings.filterNotNull().first { it.characterId == characterId }
 
     @Test
     fun settingsStartUnloadedThenArriveTaggedWithTheirCharacter() =
-        runBlocking {
+        runTest {
             val container = testAppContainer(dir, Dispatchers.IO)
             container.windowSettingRepository.setScale("a", "room", 1.2f)
 
             val viewModel = viewModel(container, GameCharacter("a", "DR", "Ann"))
-            // An empty list here would read as "this character has no saved windows".
+            // Nothing has been collected yet. An empty list here would read as "this character has no
+            // saved windows".
             assertNull(viewModel.windowSettings.value)
 
             assertEquals(listOf("room"), viewModel.loadedFor("a").settings.map { it.name })
@@ -81,7 +84,7 @@ class WindowsViewModelTest {
 
     @Test
     fun anotherCharactersSettingsAreTaggedWithThatCharacter() =
-        runBlocking {
+        runTest {
             val container = testAppContainer(dir, Dispatchers.IO)
             container.windowSettingRepository.setScale("a", "room", 1.2f)
             container.windowSettingRepository.setScale("b", "inv", 0.8f)

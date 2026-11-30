@@ -161,41 +161,41 @@ fun WindowsSettingsSection(
         )
     }
 
+    // Callers key each row by its window, so a row's remembered state (an open color picker, say) stays
+    // with its window when the rows of its group reorder; a window that moves to another group starts
+    // fresh. The key has to wrap the call: one inside this lambda sits within the call's own group,
+    // which Compose matches by position.
     val row: @Composable (String, WindowSettings?) -> Unit = { name, settings ->
-        // Keyed so a row's remembered state (an open color picker, say) stays with its window when the
-        // rows of its group reorder. A window that moves to another group starts fresh.
-        key(name) {
-            WindowRow(
-                name = name,
-                title = titlesByName[name]?.title,
-                settings = settings,
-                defaultStyle = defaultStyle,
-                palette = palette,
-                isOpen = name in openNames,
-                canToggleShown = name != MAIN_WINDOW,
-                nameFilterAvailable = titlesByName[name]?.nameFilterOption == true || settings?.nameFilter == true,
-                // Only panels lay widgets out in game-supplied pixels. Offline we have no window info, so
-                // keep the row for anyone who already set a scale rather than stranding their override.
-                scaleAvailable = titlesByName[name]?.windowType == WindowType.PANEL || settings?.scale != null,
-                characterPanelScale = characterPanelScale,
-                expanded = name in expanded,
-                onToggleExpand = { if (name in expanded) expanded.remove(name) else expanded.add(name) },
-                onSetVisible = { show ->
-                    if (connected != null) {
-                        if (show) connected.openWindow(name) else connected.closeWindow(name)
-                    } else {
-                        viewModel.setWindowShown(name, show)
-                    }
-                },
-                onSaveStyle = { layer -> viewModel.saveStyle(name, layer) },
-                onSaveFont = { font -> viewModel.saveFont(name, font) },
-                onSaveMonoFont = { font -> viewModel.saveMonoFont(name, font) },
-                onSaveNameFilter = { value -> viewModel.saveNameFilter(name, value) },
-                onSaveScale = { value -> viewModel.saveScale(name, value) },
-                onRevert = { viewModel.revert(name) },
-                onEditFont = { current, monoOnly, onSave -> editFont = Triple(current, monoOnly, onSave) },
-            )
-        }
+        WindowRow(
+            name = name,
+            title = titlesByName[name]?.title,
+            settings = settings,
+            defaultStyle = defaultStyle,
+            palette = palette,
+            isOpen = name in openNames,
+            canToggleShown = name != MAIN_WINDOW,
+            nameFilterAvailable = titlesByName[name]?.nameFilterOption == true || settings?.nameFilter == true,
+            // Only panels lay widgets out in game-supplied pixels. Offline we have no window info, so
+            // keep the row for anyone who already set a scale rather than stranding their override.
+            scaleAvailable = titlesByName[name]?.windowType == WindowType.PANEL || settings?.scale != null,
+            characterPanelScale = characterPanelScale,
+            expanded = name in expanded,
+            onToggleExpand = { if (name in expanded) expanded.remove(name) else expanded.add(name) },
+            onSetVisible = { show ->
+                if (connected != null) {
+                    if (show) connected.openWindow(name) else connected.closeWindow(name)
+                } else {
+                    viewModel.setWindowShown(name, show)
+                }
+            },
+            onSaveStyle = { layer -> viewModel.saveStyle(name, layer) },
+            onSaveFont = { font -> viewModel.saveFont(name, font) },
+            onSaveMonoFont = { font -> viewModel.saveMonoFont(name, font) },
+            onSaveNameFilter = { value -> viewModel.saveNameFilter(name, value) },
+            onSaveScale = { value -> viewModel.saveScale(name, value) },
+            onRevert = { viewModel.revert(name) },
+            onEditFont = { current, monoOnly, onSave -> editFont = Triple(current, monoOnly, onSave) },
+        )
     }
 
     Column(modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -206,11 +206,11 @@ fun WindowsSettingsSection(
 
             GroupLabel("Shown")
             row(MAIN_WINDOW, settingsByName[MAIN_WINDOW])
-            openWindows.forEach { row(it.name, it) }
+            openWindows.forEach { key(it.name) { row(it.name, it) } }
             if (savedNotOpen.isNotEmpty() || pendingRows.isNotEmpty()) {
                 GroupLabel("Saved settings (not shown)")
-                savedNotOpen.forEach { row(it.name, it) }
-                pendingRows.forEach { row(it, null) }
+                savedNotOpen.forEach { key(it.name) { row(it.name, it) } }
+                pendingRows.forEach { key(it) { row(it, null) } }
             }
             if (hiddenWindows.isNotEmpty()) {
                 ExpandHeader(
@@ -219,7 +219,7 @@ fun WindowsSettingsSection(
                     onClick = { otherExpanded = !otherExpanded },
                 )
                 if (otherExpanded) {
-                    hiddenWindows.forEach { row(it.name, null) }
+                    hiddenWindows.forEach { key(it.name) { row(it.name, null) } }
                 }
             }
         }
