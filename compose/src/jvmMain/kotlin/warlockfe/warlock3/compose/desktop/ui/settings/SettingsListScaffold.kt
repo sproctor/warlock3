@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import warlockfe.warlock3.compose.ui.settings.SettingsCharacterSelector
 import warlockfe.warlock3.core.client.GameCharacter
 
 /**
@@ -25,7 +26,7 @@ fun SettingsListScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier) {
-        DesktopSettingsCharacterSelector(
+        SettingsCharacterSelector(
             selectedCharacter = selectedCharacter,
             characters = characters,
             onSelect = onSelectCharacter,

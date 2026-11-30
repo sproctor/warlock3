@@ -10,6 +10,7 @@ import warlockfe.warlock3.compose.ui.settings.SettingsPage
 import warlockfe.warlock3.compose.ui.settings.SettingsViewModel
 import warlockfe.warlock3.compose.ui.settings.SettingsViewModelFactory
 import warlockfe.warlock3.compose.ui.settings.WindowSettingsLiveContext
+import warlockfe.warlock3.compose.ui.settings.WindowsView
 import warlockfe.warlock3.core.client.GameCharacter
 
 @Composable
@@ -102,7 +103,7 @@ private fun SettingsPageContent(
             }
 
             SettingsPage.Windows -> {
-                DesktopWindowsView(
+                WindowsView(
                     viewModel = viewModel { settingsViewModelFactory.windows(currentCharacter) },
                     characters = characters,
                     windowLiveContext = windowLiveContext,
