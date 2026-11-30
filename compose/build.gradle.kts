@@ -173,7 +173,7 @@ kotlin {
             implementation(libs.compose.docking.jewel)
             // Tao-backed windows and dialogs (no AWT), styled from the Jewel theme (WarlockWindowChrome).
             implementation(libs.nucleus.application)
-            implementation(libs.nucleus.decorated.window.tao)
+            implementation(libs.nucleus.window.runtime)
             // Jewel references AllIconsKeys (e.g. ComboBox chevron) but its standalone POM
             // does not pull the platform icons jar, so the SVG resources have to be added
             // explicitly or every IntelliJ-icon-keyed Icon renders as a magenta placeholder.

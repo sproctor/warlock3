@@ -20,7 +20,7 @@ dependencies {
     implementation(libs.compose.foundation)
 
     implementation(libs.nucleus.application)
-    implementation(libs.nucleus.decorated.window.tao)
+    implementation(libs.nucleus.window.runtime)
 
     implementation(libs.jewel.standalone)
 
