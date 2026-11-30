@@ -1,4 +1,4 @@
-package warlockfe.warlock3.compose.desktop.ui.settings
+package warlockfe.warlock3.compose.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,32 +15,24 @@ import warlockfe.warlock3.compose.shim.WarlockDropdownSelect
 import warlockfe.warlock3.core.client.GameCharacter
 
 @Composable
-fun DesktopSettingsCharacterSelector(
+actual fun SettingsCharacterSelector(
     selectedCharacter: GameCharacter?,
     characters: List<GameCharacter>,
     onSelect: (GameCharacter?) -> Unit,
-    modifier: Modifier = Modifier,
-    allowGlobal: Boolean = false,
+    modifier: Modifier,
+    allowGlobal: Boolean,
 ) {
-    val list =
-        if (allowGlobal) {
-            listOf<GameCharacter?>(null) + characters
-        } else {
-            characters
-        }
     Column(modifier = modifier) {
         Text("Character")
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.width(0.dp))
             WarlockDropdownSelect(
-                items = list,
+                items = characterChoices(characters, allowGlobal),
                 selected = selectedCharacter,
                 onSelect = onSelect,
                 modifier = Modifier.width(280.dp),
-                itemLabelBuilder = {
-                    if (it == null) "Global" else "${it.gameCode} ${it.name}"
-                },
+                itemLabelBuilder = ::characterChoiceLabel,
             )
         }
     }

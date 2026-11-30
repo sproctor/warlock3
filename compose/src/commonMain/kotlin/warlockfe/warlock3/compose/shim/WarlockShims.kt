@@ -1,11 +1,18 @@
 package warlockfe.warlock3.compose.shim
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 // The controls a shared screen is built from. Each platform draws them in its own design system:
 // Jewel on desktop, Material 3 on mobile. A screen that is the same on both apart from which
@@ -91,4 +98,15 @@ expect fun WarlockTextField(
     readOnly: Boolean = false,
     onSubmit: (() -> Unit)? = null,
     placeholder: String? = null,
+)
+
+/** A column that scrolls vertically, with the platform's scrollbar. */
+@Composable
+expect fun WarlockScrollableColumn(
+    modifier: Modifier = Modifier,
+    state: ScrollState = rememberScrollState(),
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit,
 )

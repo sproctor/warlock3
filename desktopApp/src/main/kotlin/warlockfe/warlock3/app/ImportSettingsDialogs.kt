@@ -22,11 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.jetbrains.jewel.ui.component.RadioButtonRow
 import org.jetbrains.jewel.ui.component.Text
-import warlockfe.warlock3.compose.desktop.ui.settings.DesktopSettingsCharacterSelector
 import warlockfe.warlock3.compose.shim.WarlockButton
 import warlockfe.warlock3.compose.shim.WarlockDialog
 import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
+import warlockfe.warlock3.compose.ui.settings.SettingsCharacterSelector
 import warlockfe.warlock3.core.client.GameCharacter
 import warlockfe.warlock3.core.prefs.export.CharacterExport
 import warlockfe.warlock3.core.prefs.export.WarlockExport
@@ -64,7 +64,7 @@ fun ImportCharacterDialog(
             if (characters.isEmpty()) {
                 Text("There are no characters to import into. Create a character first.")
             } else {
-                DesktopSettingsCharacterSelector(
+                SettingsCharacterSelector(
                     selectedCharacter = target,
                     characters = characters,
                     onSelect = { target = it },
@@ -198,7 +198,7 @@ fun SelectCharacterDialog(
 
     WarlockDialog(title = title, onCloseRequest = onCancel, width = 460.dp, height = 220.dp) {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            DesktopSettingsCharacterSelector(
+            SettingsCharacterSelector(
                 selectedCharacter = selected,
                 characters = characters,
                 onSelect = { selected = it },
