@@ -37,6 +37,7 @@ fun DesktopHandsView(
     right: String?,
     spell: String?,
     modifier: Modifier = Modifier,
+    pulse: String? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -106,8 +107,26 @@ fun DesktopHandsView(
                 }
             }
         }
+        if (pulse != null) {
+            DesktopHandBox(
+                icon = {
+                    Text(
+                        text = "Pulse",
+                        color = gameChrome.textFaint,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                    )
+                },
+                value = pulse,
+                valueColor = gameChrome.textPrimary,
+                weight = PULSE_BOX_WEIGHT,
+            )
+        }
     }
 }
+
+// The pulse box only holds a short countdown, so it takes less of the row than a hand.
+private const val PULSE_BOX_WEIGHT = 0.6f
 
 @Composable
 fun RowScope.DesktopHandBox(
@@ -115,13 +134,14 @@ fun RowScope.DesktopHandBox(
     value: String?,
     valueColor: Color,
     modifier: Modifier = Modifier,
+    weight: Float = 1f,
 ) {
     val shape = RoundedCornerShape(6.dp)
     val isEmpty = value.isNullOrBlank()
     Row(
         modifier =
             modifier
-                .weight(1f)
+                .weight(weight)
                 .background(color = gameChrome.panelAlt, shape = shape)
                 .border(width = 1.dp, color = gameChrome.border, shape = shape)
                 .padding(4.dp),
