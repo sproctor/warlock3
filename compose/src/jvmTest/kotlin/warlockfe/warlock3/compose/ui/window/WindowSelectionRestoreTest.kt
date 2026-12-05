@@ -61,8 +61,6 @@ class WindowSelectionRestoreTest {
                         onSelect = {},
                         onOpenWindowSettings = {},
                         clearStream = {},
-                        scrollEvents = emptyList(),
-                        handledScrollEvent = {},
                         defaultFontSize = 14.sp,
                         surface = { modifier, content -> Box(modifier) { content() } },
                         header = { _, _ -> },

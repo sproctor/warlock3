@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import warlockfe.warlock3.core.client.WarlockAction
 import warlockfe.warlock3.core.client.WarlockMenuData
-import warlockfe.warlock3.core.macro.ScrollEvent
 import warlockfe.warlock3.core.text.StyleDefinition
 
 /**
@@ -29,8 +28,6 @@ expect fun WindowView(
     onCloseClick: () -> Unit,
     onOpenWindowSettings: () -> Unit,
     onSelect: () -> Unit,
-    scrollEvents: List<ScrollEvent>,
-    handledScrollEvent: (ScrollEvent) -> Unit,
     modifier: Modifier = Modifier,
     headerModifier: Modifier = Modifier,
     showHeader: Boolean = true,

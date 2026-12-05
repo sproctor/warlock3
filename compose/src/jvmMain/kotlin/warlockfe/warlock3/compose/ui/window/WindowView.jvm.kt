@@ -50,7 +50,6 @@ import warlockfe.warlock3.compose.util.toColor
 import warlockfe.warlock3.core.client.WarlockAction
 import warlockfe.warlock3.core.client.WarlockMenuData
 import warlockfe.warlock3.core.client.WarlockMenuItem
-import warlockfe.warlock3.core.macro.ScrollEvent
 import warlockfe.warlock3.core.text.StyleDefinition
 import warlockfe.warlock3.core.window.WindowType
 
@@ -76,8 +75,6 @@ actual fun WindowView(
     onCloseClick: () -> Unit,
     onOpenWindowSettings: () -> Unit,
     onSelect: () -> Unit,
-    scrollEvents: List<ScrollEvent>,
-    handledScrollEvent: (ScrollEvent) -> Unit,
     modifier: Modifier,
     headerModifier: Modifier,
     showHeader: Boolean,
@@ -95,8 +92,6 @@ actual fun WindowView(
         onSelect = onSelect,
         onOpenWindowSettings = onOpenWindowSettings,
         clearStream = clearStream,
-        scrollEvents = scrollEvents,
-        handledScrollEvent = handledScrollEvent,
         modifier = modifier,
         defaultFontSize = JewelTheme.defaultTextStyle.fontSize,
         surface = { surfaceModifier, content ->

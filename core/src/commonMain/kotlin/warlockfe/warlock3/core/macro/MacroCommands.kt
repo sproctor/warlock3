@@ -3,11 +3,11 @@ package warlockfe.warlock3.core.macro
 object MacroCommands {
     val commands =
         listOf(
-            MacroCommand("bufferend") {
-                it.scroll(ScrollEvent.BUFFER_END)
+            MacroCommand("bufferbottom") {
+                it.scroll(ScrollEvent.BUFFER_BOTTOM)
             },
-            MacroCommand("bufferstart") {
-                it.scroll(ScrollEvent.BUFFER_START)
+            MacroCommand("buffertop") {
+                it.scroll(ScrollEvent.BUFFER_TOP)
             },
             MacroCommand("cleartoend") {
                 it.entryClearToEnd()

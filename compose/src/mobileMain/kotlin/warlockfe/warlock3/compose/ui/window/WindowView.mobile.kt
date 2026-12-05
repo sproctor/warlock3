@@ -44,7 +44,6 @@ import warlockfe.warlock3.compose.generated.resources.arrow_right
 import warlockfe.warlock3.compose.util.toColor
 import warlockfe.warlock3.core.client.WarlockAction
 import warlockfe.warlock3.core.client.WarlockMenuData
-import warlockfe.warlock3.core.macro.ScrollEvent
 import warlockfe.warlock3.core.text.StyleDefinition
 import warlockfe.warlock3.core.window.WindowType
 
@@ -63,8 +62,6 @@ actual fun WindowView(
     onCloseClick: () -> Unit,
     onOpenWindowSettings: () -> Unit,
     onSelect: () -> Unit,
-    scrollEvents: List<ScrollEvent>,
-    handledScrollEvent: (ScrollEvent) -> Unit,
     modifier: Modifier,
     headerModifier: Modifier,
     showHeader: Boolean,
@@ -82,8 +79,6 @@ actual fun WindowView(
         onSelect = onSelect,
         onOpenWindowSettings = onOpenWindowSettings,
         clearStream = clearStream,
-        scrollEvents = scrollEvents,
-        handledScrollEvent = handledScrollEvent,
         // The inset that used to live in the shared scaffold. Desktop draws its frame around the
         // whole dock pane now and wants the body flush inside it, so the spacing belongs to
         // whichever platform still wants it rather than to both.

@@ -113,8 +113,6 @@ fun PhoneGameView(
                 onCloseClick = {},
                 onOpenWindowSettings = { viewModel.requestEditWindowSettings(currentTab) },
                 onSelect = { viewModel.selectWindow(currentTab) },
-                scrollEvents = viewModel.scrollEvents.collectAsState().value,
-                handledScrollEvent = viewModel::handledScrollEvent,
                 clearStream = { viewModel.clearStream(currentTab) },
             )
             // Hidden while the main window is the one being dragged: it is the one tab that cannot
