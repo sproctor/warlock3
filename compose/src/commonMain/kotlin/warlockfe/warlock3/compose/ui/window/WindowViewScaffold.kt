@@ -3,7 +3,6 @@ package warlockfe.warlock3.compose.ui.window
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -27,10 +26,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -42,7 +41,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
@@ -67,6 +65,7 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Size
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import warlockfe.warlock3.compose.util.ClearContextMenuItemKey
 import warlockfe.warlock3.compose.util.CloseContextMenuItemKey
 import warlockfe.warlock3.compose.util.LocalBaseStyle
@@ -101,8 +100,6 @@ internal fun WindowViewScaffold(
     onSelect: () -> Unit,
     onOpenWindowSettings: () -> Unit,
     clearStream: () -> Unit,
-    scrollEvents: List<ScrollEvent>,
-    handledScrollEvent: (ScrollEvent) -> Unit,
     defaultFontSize: TextUnit,
     surface: @Composable (modifier: Modifier, content: @Composable () -> Unit) -> Unit,
     header: @Composable (title: String, onSettingsClick: () -> Unit) -> Unit,
@@ -125,14 +122,11 @@ internal fun WindowViewScaffold(
     val scrollState = rememberLazyListState()
 
     val title = (window?.title ?: uiState.name) + (window?.subtitle ?: "")
-    var viewportHeight by remember { mutableIntStateOf(0) }
     val currentOnSelect by rememberUpdatedState(onSelect)
 
     surface(
         modifier
-            .onLayoutRectChanged { bounds ->
-                viewportHeight = bounds.height
-            }.onFocusChanged { focusState ->
+            .onFocusChanged { focusState ->
                 if (focusState.hasFocus) {
                     onSelect()
                 }
@@ -200,41 +194,6 @@ internal fun WindowViewScaffold(
                 else -> {
                     // Loading
                 }
-            }
-        }
-    }
-
-    val currentHandledScrollEvent by rememberUpdatedState(handledScrollEvent)
-    LaunchedEffect(scrollEvents) {
-        if (isSelected) {
-            val event = scrollEvents.firstOrNull()
-            if (event != null) {
-                when (event) {
-                    ScrollEvent.PAGE_UP -> {
-                        scrollState.scrollBy(-viewportHeight.toFloat())
-                    }
-
-                    ScrollEvent.PAGE_DOWN -> {
-                        scrollState.scrollBy(viewportHeight.toFloat())
-                    }
-
-                    ScrollEvent.LINE_UP -> {
-                        scrollState.scrollBy(-20f)
-                    }
-
-                    ScrollEvent.LINE_DOWN -> {
-                        scrollState.scrollBy(20f)
-                    }
-
-                    ScrollEvent.BUFFER_BOTTOM -> {
-                        scrollState.scrollToItem(scrollState.layoutInfo.totalItemsCount - 1)
-                    }
-
-                    ScrollEvent.BUFFER_TOP -> {
-                        scrollState.scrollToItem(0)
-                    }
-                }
-                currentHandledScrollEvent(event)
             }
         }
     }
@@ -333,6 +292,16 @@ private fun WindowViewContent(
                 },
             )
             onDispose { selectionController.unregister(windowName) }
+        }
+        // So the scroll macros can reach this window while it is composed; see [WindowScrollController].
+        val scrollController = LocalWindowScrollController.current
+        val scrollScope = rememberCoroutineScope()
+        DisposableEffect(scrollController, windowName, scrollState) {
+            val handler: (ScrollEvent) -> Unit = { event ->
+                scrollScope.launch { scrollState.applyScrollEvent(event) }
+            }
+            scrollController.register(windowName, handler)
+            onDispose { scrollController.unregister(windowName, handler) }
         }
         SelectionContainer(
             state = state,

@@ -463,7 +463,6 @@ internal fun DockedWindow(
     val menuData by viewModel.menuData.collectAsState()
     val openWindows by viewModel.openWindows.collectAsState(emptyList())
     val selectedWindow by viewModel.selectedWindow.collectAsState()
-    val scrollEvents by viewModel.scrollEvents.collectAsState()
     WindowView(
         modifier = Modifier.fillMaxSize(),
         uiState = window.uiState,
@@ -476,8 +475,6 @@ internal fun DockedWindow(
         onCloseClick = { viewModel.closeWindow(window.name) },
         onOpenWindowSettings = { viewModel.requestEditWindowSettings(window.name) },
         onSelect = { viewModel.selectWindow(window.name) },
-        scrollEvents = scrollEvents,
-        handledScrollEvent = viewModel::handledScrollEvent,
         showHeader = false,
         clearStream = { viewModel.clearStream(window.name) },
     )
