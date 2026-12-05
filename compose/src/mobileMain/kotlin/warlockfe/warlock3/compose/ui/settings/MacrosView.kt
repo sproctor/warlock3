@@ -46,7 +46,6 @@ fun MacrosView(
     var confirmReset by remember { mutableStateOf(false) }
 
     SettingsListScaffold(
-        title = "Macros",
         selectedCharacter = currentCharacter,
         characters = characters,
         onSelectCharacter = viewModel::selectCharacter,

@@ -185,7 +185,6 @@ fun PresetsView(
     fun inheritedBackground(item: PresetItem): Background = resolve(chipStack(item).drop(1)).background
 
     SettingsListScaffold(
-        title = "Presets",
         selectedCharacter = selectedCharacter,
         characters = characters,
         onSelectCharacter = viewModel::selectCharacter,

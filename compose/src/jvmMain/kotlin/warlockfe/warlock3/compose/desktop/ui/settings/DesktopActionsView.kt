@@ -27,6 +27,7 @@ import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
 import warlockfe.warlock3.compose.shim.WarlockTextField
 import warlockfe.warlock3.compose.ui.settings.ActionsViewModel
+import warlockfe.warlock3.compose.ui.settings.SettingsListScaffold
 import warlockfe.warlock3.compose.ui.settings.childCandidates
 import warlockfe.warlock3.compose.ui.settings.moveItem
 import warlockfe.warlock3.core.client.GameCharacter

@@ -7,31 +7,19 @@ import warlockfe.warlock3.compose.components.DropdownSelect
 import warlockfe.warlock3.core.client.GameCharacter
 
 @Composable
-fun SettingsCharacterSelector(
+actual fun SettingsCharacterSelector(
     selectedCharacter: GameCharacter?,
     characters: List<GameCharacter>,
     onSelect: (GameCharacter?) -> Unit,
-    modifier: Modifier = Modifier,
-    allowGlobal: Boolean = false,
+    modifier: Modifier,
+    allowGlobal: Boolean,
 ) {
-    val list =
-        if (allowGlobal) {
-            listOf(null) + characters
-        } else {
-            characters
-        }
     DropdownSelect(
-        items = list,
+        items = characterChoices(characters, allowGlobal),
         selected = selectedCharacter,
         onSelect = onSelect,
         modifier = modifier,
         label = { Text("Character") },
-        itemLabelBuilder = {
-            if (it == null) {
-                "Global"
-            } else {
-                "${it.gameCode} ${it.name}"
-            }
-        },
+        itemLabelBuilder = ::characterChoiceLabel,
     )
 }

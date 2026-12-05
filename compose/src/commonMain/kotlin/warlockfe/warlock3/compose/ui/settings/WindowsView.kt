@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,7 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import warlockfe.warlock3.compose.components.DEFAULT_PANEL_SCALE
-import warlockfe.warlock3.compose.components.ScrollableColumn
+import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
+import warlockfe.warlock3.compose.shim.WarlockText
 import warlockfe.warlock3.compose.util.LocalDarkTheme
 import warlockfe.warlock3.compose.util.LocalSkin
 import warlockfe.warlock3.compose.util.toPresets
@@ -35,14 +36,14 @@ fun WindowsView(
 ) {
     val currentCharacter = viewModel.currentCharacter.collectAsState().value
     if (currentCharacter == null) {
-        Text("No characters created")
+        WarlockText("No characters created", modifier = modifier.padding(16.dp))
         return
     }
 
     // The character's resolved default ("base") text style, used as the fallback shown for unset window
     // colors: character base over global base over the skin's default, matching WindowRegistryImpl's
-    // baseStyle cascade (not the folded-away presets["default"], which is empty after this PR's own
-    // load-time migration, and not single-scope - it must include the global base too).
+    // baseStyle cascade (not the folded-away presets["default"], which is empty after the load-time
+    // migration, and not single-scope - it must include the global base too).
     val skin = LocalSkin.current
     val isDark = LocalDarkTheme.current
     val skinDefault = remember(skin, isDark) { skin.toPresets(isDark)["default"]?.toLayer() ?: StyleLayer() }
@@ -64,7 +65,7 @@ fun WindowsView(
             onSelect = viewModel::selectCharacter,
         )
         Spacer(Modifier.height(16.dp))
-        ScrollableColumn(Modifier.weight(1f).fillMaxWidth()) {
+        WarlockScrollableColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
             WindowsSettingsSection(
                 characterId = currentCharacter.id,
                 characterPanelScale = characterPanelScale ?: DEFAULT_PANEL_SCALE,

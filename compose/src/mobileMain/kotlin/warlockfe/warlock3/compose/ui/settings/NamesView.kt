@@ -88,7 +88,6 @@ fun NamesView(
         )
 
     SettingsListScaffold(
-        title = "Names",
         selectedCharacter = selectedCharacter,
         characters = allCharacters,
         onSelectCharacter = viewModel::selectCharacter,

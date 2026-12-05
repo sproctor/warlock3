@@ -1,5 +1,9 @@
 package warlockfe.warlock3.compose.shim
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -25,6 +29,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import warlockfe.warlock3.compose.components.DropdownSelect
+import warlockfe.warlock3.compose.components.ScrollableColumn
 
 actual val warlockContentColor: Color
     @Composable get() = LocalContentColor.current
@@ -143,5 +148,24 @@ actual fun WarlockTextField(
             },
         label = placeholder?.let { @Composable { Text(it) } },
         lineLimits = TextFieldLineLimits.SingleLine,
+    )
+}
+
+@Composable
+actual fun WarlockScrollableColumn(
+    modifier: Modifier,
+    state: ScrollState,
+    contentPadding: PaddingValues,
+    verticalArrangement: Arrangement.Vertical,
+    horizontalAlignment: Alignment.Horizontal,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ScrollableColumn(
+        modifier = modifier,
+        state = state,
+        verticalArrangement = verticalArrangement,
+        horizontalAlignment = horizontalAlignment,
+        contentPadding = contentPadding,
+        content = content,
     )
 }

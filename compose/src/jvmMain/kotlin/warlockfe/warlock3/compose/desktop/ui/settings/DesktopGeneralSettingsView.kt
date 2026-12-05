@@ -41,6 +41,7 @@ import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
 import warlockfe.warlock3.compose.shim.WarlockTextField
 import warlockfe.warlock3.compose.ui.settings.GeneralSettingsViewModel
+import warlockfe.warlock3.compose.ui.settings.SettingsCharacterSelector
 import warlockfe.warlock3.compose.util.createPlatformDialogSettings
 import warlockfe.warlock3.core.client.GameCharacter
 import warlockfe.warlock3.core.prefs.ReleaseChannelSetting
@@ -59,7 +60,7 @@ fun DesktopGeneralSettingsView(
     val currentCharacterId = currentCharacter?.id ?: GLOBAL_CHARACTER_ID
 
     Column(modifier.fillMaxSize()) {
-        DesktopSettingsCharacterSelector(
+        SettingsCharacterSelector(
             selectedCharacter = currentCharacter,
             characters = characters,
             onSelect = viewModel::selectCharacter,

@@ -21,6 +21,7 @@ import warlockfe.warlock3.compose.shim.WarlockListItem
 import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
 import warlockfe.warlock3.compose.ui.settings.MacrosViewModel
+import warlockfe.warlock3.compose.ui.settings.SettingsListScaffold
 import warlockfe.warlock3.compose.util.keyComboToKey
 import warlockfe.warlock3.compose.util.toDisplayString
 import warlockfe.warlock3.core.client.GameCharacter

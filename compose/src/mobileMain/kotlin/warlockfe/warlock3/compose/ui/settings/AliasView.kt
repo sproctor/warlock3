@@ -51,7 +51,6 @@ fun AliasView(
     var editingAlias by remember { mutableStateOf<AliasEntity?>(null) }
 
     SettingsListScaffold(
-        title = "Aliases",
         selectedCharacter = selectedCharacter,
         characters = allCharacters,
         onSelectCharacter = viewModel::selectCharacter,
