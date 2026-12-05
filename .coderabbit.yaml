@@ -1,5 +1,7 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # CodeRabbit reviews a pull request only when asked: comment "@coderabbitai review" on it.
 reviews:
+  # No status comment on pull requests CodeRabbit skips.
+  review_status: false
   auto_review:
     enabled: false
