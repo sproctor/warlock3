@@ -204,7 +204,7 @@ object KeyboardKeyMappings {
             "SHIFT" to Key.ShiftLeft, // Generic Shift
             "META" to Key.MetaLeft, // Generic Meta/Windows/Command
             "UNKNOWN" to Key.Unknown,
-        )
+        ) + numPadNavigationKeyNames()
 
     /**
      * Reverse mapping from Key to string code
@@ -226,3 +226,21 @@ object KeyboardKeyMappings {
      */
     fun getCode(key: Key): String? = reverseKeyMap[key]
 }
+
+private fun numPadNavigationKeyNames(): Map<String, Key> =
+    numPadNavigationKeys
+        ?.let {
+            mapOf(
+                "NUMPAD_HOME" to it.home,
+                "NUMPAD_END" to it.end,
+                "NUMPAD_PAGE_UP" to it.pageUp,
+                "NUMPAD_PAGE_DOWN" to it.pageDown,
+                "NUMPAD_INSERT" to it.insert,
+                "NUMPAD_DELETE" to it.delete,
+                "NUMPAD_UP" to it.up,
+                "NUMPAD_DOWN" to it.down,
+                "NUMPAD_LEFT" to it.left,
+                "NUMPAD_RIGHT" to it.right,
+                "NUMPAD_BEGIN" to it.begin,
+            )
+        }.orEmpty()

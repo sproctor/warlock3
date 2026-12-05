@@ -27,6 +27,11 @@ private val numPadPrefixKeys =
         KeyEvent.VK_DOWN,
         KeyEvent.VK_LEFT,
         KeyEvent.VK_RIGHT,
+        // The keypad's arrows have codes of their own, but the same text as the dedicated arrows.
+        KeyEvent.VK_KP_UP,
+        KeyEvent.VK_KP_DOWN,
+        KeyEvent.VK_KP_LEFT,
+        KeyEvent.VK_KP_RIGHT,
     )
 
 actual fun Key.getLabel(): String =
