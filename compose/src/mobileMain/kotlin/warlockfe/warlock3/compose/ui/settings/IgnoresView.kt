@@ -53,7 +53,6 @@ fun IgnoresView(
     var editingIgnore by remember { mutableStateOf<Ignore?>(null) }
 
     SettingsListScaffold(
-        title = "Ignores",
         selectedCharacter = selectedCharacter,
         characters = allCharacters,
         onSelectCharacter = viewModel::selectCharacter,
