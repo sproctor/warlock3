@@ -176,6 +176,9 @@ class GameViewModel(
     val rightHand = client.rightHand
     val spellHand = client.spellHand
 
+    /** The last `<pulse>` the game sent, for the pulse countdown in the hands row; null until one comes. */
+    val lastPulse = client.lastPulse
+
     /** Whether to draw the hands row at all: a MUD's script may hide it, a Simutronics game always has it. */
     val handsShown: StateFlow<Boolean> = (client as? ScriptableClient)?.handsShown ?: MutableStateFlow(true)
 

@@ -243,6 +243,12 @@ Three equal-width boxes in a row, each a rounded box with an icon and a text val
 
 Empty when nothing is held / prepared.
 
+Once a Simutronics game has sent a `<pulse>` (the regeneration pulse timer), a narrower fourth box
+labeled **Pulse** joins the row. It counts down to the next pulse and names its pool ("Mana" or
+"Vitals"). The game only gives a window, 46-75 seconds after the last pulse by default, so the box
+shows both ends until the window opens ("Mana in 12–41s"), then the latest it can come
+("Mana due, ≤20s"), then "overdue" if none arrives.
+
 ### 6.4 Status indicators (right side)
 
 A row of **five grouped square icon slots**, each showing the currently active status in its group.

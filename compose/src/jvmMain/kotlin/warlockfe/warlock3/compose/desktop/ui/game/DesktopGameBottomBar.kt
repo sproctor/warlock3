@@ -28,6 +28,7 @@ import warlockfe.warlock3.compose.desktop.ui.window.DesktopPanelContent
 import warlockfe.warlock3.compose.ui.game.GameViewModel
 import warlockfe.warlock3.compose.ui.game.IndicatorPalette
 import warlockfe.warlock3.compose.ui.game.IndicatorView
+import warlockfe.warlock3.compose.ui.game.pulseCountdown
 import warlockfe.warlock3.compose.util.LocalBaseStyle
 import warlockfe.warlock3.core.text.toStyleDefinition
 
@@ -104,6 +105,11 @@ fun DesktopGameBottomBar(
                             left = viewModel.leftHand.collectAsState(null).value,
                             right = viewModel.rightHand.collectAsState(null).value,
                             spell = viewModel.spellHand.collectAsState(null).value,
+                            pulse =
+                                pulseCountdown(
+                                    pulse = viewModel.lastPulse.collectAsState().value,
+                                    getCurrentTime = viewModel::getCurrentTime,
+                                ),
                         )
                     }
                 }

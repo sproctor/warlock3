@@ -51,6 +51,11 @@ fun GameStatusCard(
                     left = viewModel.leftHand.collectAsState(null).value,
                     right = viewModel.rightHand.collectAsState(null).value,
                     spell = viewModel.spellHand.collectAsState(null).value,
+                    pulse =
+                        pulseCountdown(
+                            pulse = viewModel.lastPulse.collectAsState().value,
+                            getCurrentTime = viewModel::getCurrentTime,
+                        ),
                 )
             }
             val indicators by viewModel.indicators.collectAsState(emptySet())

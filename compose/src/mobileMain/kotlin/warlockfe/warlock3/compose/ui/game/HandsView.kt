@@ -32,6 +32,7 @@ fun HandsView(
     right: String?,
     spell: String?,
     modifier: Modifier = Modifier,
+    pulse: String? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -86,18 +87,29 @@ fun HandsView(
                 }
             }
         }
+        if (pulse != null) {
+            HandBox(
+                icon = { Text(text = "Pulse", maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                value = pulse,
+                weight = PULSE_BOX_WEIGHT,
+            )
+        }
     }
 }
+
+// The pulse box only holds a short countdown, so it takes less of the row than a hand.
+private const val PULSE_BOX_WEIGHT = 0.6f
 
 @Composable
 fun RowScope.HandBox(
     icon: @Composable () -> Unit,
     value: String,
     modifier: Modifier = Modifier,
+    weight: Float = 1f,
 ) {
     Surface(
         shape = MaterialTheme.shapes.small,
-        modifier = modifier.weight(1f),
+        modifier = modifier.weight(weight),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
