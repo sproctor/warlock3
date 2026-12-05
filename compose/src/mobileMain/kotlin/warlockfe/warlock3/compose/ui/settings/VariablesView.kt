@@ -51,7 +51,6 @@ fun VariablesView(
     val characterId = character.id
 
     SettingsListScaffold(
-        title = "Variables",
         selectedCharacter = character,
         characters = characters,
         onSelectCharacter = viewModel::selectCharacter,

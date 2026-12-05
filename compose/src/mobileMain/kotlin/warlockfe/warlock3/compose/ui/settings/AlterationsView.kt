@@ -53,7 +53,6 @@ fun AlterationsView(
     var editingAlteration by remember { mutableStateOf<AlterationEntity?>(null) }
 
     SettingsListScaffold(
-        title = "Alterations",
         selectedCharacter = selectedCharacter,
         characters = allCharacters,
         onSelectCharacter = viewModel::selectCharacter,

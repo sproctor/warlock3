@@ -66,7 +66,6 @@ fun ActionsView(
     var editingAction by remember { mutableStateOf<Action?>(null) }
 
     SettingsListScaffold(
-        title = "Actions",
         selectedCharacter = selectedCharacter,
         characters = allCharacters,
         onSelectCharacter = viewModel::selectCharacter,

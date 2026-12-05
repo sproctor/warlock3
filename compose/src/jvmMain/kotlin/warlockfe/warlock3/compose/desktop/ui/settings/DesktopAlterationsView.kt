@@ -29,6 +29,7 @@ import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
 import warlockfe.warlock3.compose.shim.WarlockTextField
 import warlockfe.warlock3.compose.ui.settings.AlterationsViewModel
+import warlockfe.warlock3.compose.ui.settings.SettingsListScaffold
 import warlockfe.warlock3.core.client.GameCharacter
 import warlockfe.warlock3.core.prefs.models.AlterationEntity
 import kotlin.uuid.Uuid

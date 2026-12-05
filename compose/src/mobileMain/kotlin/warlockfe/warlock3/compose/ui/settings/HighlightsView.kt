@@ -98,7 +98,6 @@ fun HighlightsView(
     var editingHighlight by remember { mutableStateOf<Highlight?>(null) }
 
     SettingsListScaffold(
-        title = "Highlights",
         selectedCharacter = selectedCharacter,
         characters = allCharacters,
         onSelectCharacter = viewModel::selectCharacter,
