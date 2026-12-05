@@ -125,10 +125,10 @@ class DefaultMacroMigrationTest {
             assertTrue(macros.any { it.keyCombo == ctrlShiftR }, "the other new default is still added")
         }
 
-    // A user already on the previous version gets only the newly introduced bindings, not a
-    // re-seeding of everything they have pruned since.
+    // A user on version 3 gets only the bindings introduced after it, not a re-seeding of everything
+    // they have pruned since.
     @Test
-    fun upgradeFromPreviousVersion_addsOnlyTheNewWindowMacros() =
+    fun upgradeFromVersion3_addsOnlyTheNewWindowMacros() =
         runBlocking {
             val characterStore = CharacterConfigStore(configDir, fs).also { it.load() }
             val clientStore = ClientConfigStore(configDir, fs).also { it.load() }
@@ -136,7 +136,7 @@ class DefaultMacroMigrationTest {
             val settings = newClientSettings(clientStore)
 
             repo.put("global", MacroKeyCombo(Key.DirectionUp.keyCode), "{HistoryPrev}")
-            settings.putMacroDefaultsVersion(MACRO_DEFAULTS_VERSION - 1)
+            settings.putMacroDefaultsVersion(3)
 
             repo.seedAndMigrateDefaultMacros(settings)
 
@@ -161,7 +161,7 @@ class DefaultMacroMigrationTest {
 
             val ctrlC = MacroKeyCombo(Key.C.keyCode, ctrl = true)
             repo.put("global", ctrlC, "\\xassess\\r")
-            settings.putMacroDefaultsVersion(MACRO_DEFAULTS_VERSION - 1)
+            settings.putMacroDefaultsVersion(3)
 
             repo.seedAndMigrateDefaultMacros(settings)
 
@@ -172,6 +172,29 @@ class DefaultMacroMigrationTest {
             assertEquals("{Paste}", actions[MacroKeyCombo(Key.V.keyCode, ctrl = true)])
             assertEquals("{Cut}", actions[MacroKeyCombo(Key.X.keyCode, ctrl = true)])
             assertEquals("{SelectAll}", actions[MacroKeyCombo(Key.A.keyCode, ctrl = true)])
+        }
+
+    // Version 5 brings Wrayth's remaining default scroll keys, and nothing from version 4.
+    @Test
+    fun upgradeFromVersion4_addsTheWraythScrollKeys() =
+        runBlocking {
+            val characterStore = CharacterConfigStore(configDir, fs).also { it.load() }
+            val clientStore = ClientConfigStore(configDir, fs).also { it.load() }
+            val repo = newMacroRepo(characterStore)
+            val settings = newClientSettings(clientStore)
+
+            settings.putMacroDefaultsVersion(4)
+
+            repo.seedAndMigrateDefaultMacros(settings)
+
+            val actions = repo.observeGlobalMacros().first().associate { it.keyCombo to it.action }
+            assertEquals("{LineUp}", actions[MacroKeyCombo(Key.PageUp.keyCode, shift = true)])
+            assertEquals("{LineDown}", actions[MacroKeyCombo(Key.PageDown.keyCode, shift = true)])
+            assertEquals("{BufferTop}", actions[MacroKeyCombo(Key.PageUp.keyCode, ctrl = true)])
+            assertEquals("{BufferBottom}", actions[MacroKeyCombo(Key.PageDown.keyCode, ctrl = true)])
+            assertEquals("{BufferTop}", actions[MacroKeyCombo(Key.MoveHome.keyCode, ctrl = true)])
+            assertEquals("{BufferBottom}", actions[MacroKeyCombo(Key.MoveEnd.keyCode, ctrl = true)])
+            assertNull(actions[MacroKeyCombo(Key.C.keyCode, ctrl = true)], "version 4 defaults are not re-added")
         }
 
     @Test

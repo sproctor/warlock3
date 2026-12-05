@@ -5,6 +5,6 @@ enum class ScrollEvent {
     PAGE_DOWN,
     LINE_UP,
     LINE_DOWN,
-    BUFFER_END,
-    BUFFER_START,
+    BUFFER_BOTTOM,
+    BUFFER_TOP,
 }

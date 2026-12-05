@@ -226,11 +226,11 @@ internal fun WindowViewScaffold(
                         scrollState.scrollBy(20f)
                     }
 
-                    ScrollEvent.BUFFER_END -> {
+                    ScrollEvent.BUFFER_BOTTOM -> {
                         scrollState.scrollToItem(scrollState.layoutInfo.totalItemsCount - 1)
                     }
 
-                    ScrollEvent.BUFFER_START -> {
+                    ScrollEvent.BUFFER_TOP -> {
                         scrollState.scrollToItem(0)
                     }
                 }
