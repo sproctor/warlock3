@@ -22,6 +22,10 @@ data class WindowInfo(
     // its size from the dock. Null for a dimension the game left out.
     val requestedWidth: Int? = null,
     val requestedHeight: Int? = null,
+    // Whether the window keeps its newest line in view as text arrives. The game turns this off for
+    // windows it rewrites in place rather than appends to (Wrayth's `scroll='manual'`: bounties,
+    // society tasks, spells), which read from the top.
+    val followsNewText: Boolean = true,
 )
 
 /**
