@@ -131,6 +131,10 @@ class LazyListMeasuredScrollModel(
         // the whole track), where an incremental scroll would be needlessly slow. This mirrors the
         // stock lazy-list scrollbar adapter.
         val distance = scrollOffset - this.scrollOffset
+        FollowDiagnostics.log.i {
+            "scrollbar scrollTo=$scrollOffset from=${this.scrollOffset} viewport=$viewportSize | " +
+                FollowDiagnostics.state(state, null, itemCount() - 1)
+        }
         if (abs(distance) <= viewportSize) {
             state.scrollBy(distance.toFloat())
         } else {

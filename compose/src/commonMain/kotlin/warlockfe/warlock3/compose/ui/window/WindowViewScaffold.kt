@@ -267,7 +267,9 @@ private fun WindowViewContent(
         }
     }
 
-    Box(modifier.fillMaxSize()) {
+    val diagLines = rememberUpdatedState(lines)
+    val describeFollow = { FollowDiagnostics.state(scrollState, follower, diagLines.value.lastIndex) }
+    Box(modifier.fillMaxSize().logFollowInput(windowName, describeFollow)) {
         // Keyed because the phone runs every tab through this one call site: a shared state would
         // carry a selection into the next window, anchored in rows that are already gone.
         val state = key(windowName) { rememberWindowSelectionState() }
@@ -303,6 +305,7 @@ private fun WindowViewContent(
         val scrollScope = rememberCoroutineScope()
         DisposableEffect(scrollController, windowName, scrollState, follower) {
             val handler: (ScrollEvent) -> Unit = { event ->
+                FollowDiagnostics.log.i { "[$windowName] scroll command $event | ${describeFollow()}" }
                 scrollScope.launch { follower.scroll(scrollState, event) }
             }
             scrollController.register(windowName, handler)
@@ -315,6 +318,7 @@ private fun WindowViewContent(
             BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
+                    .logFollowScrolls(windowName, describeFollow)
                     .clipToBounds()
                     .background(backgroundColor),
             ) {
@@ -501,7 +505,10 @@ private fun WindowViewContent(
         // has no newest line to go to.
         if (followsNewText && !follower.isFollowing && scrollState.canScrollForward) {
             JumpToNewestButton(
-                onClick = { scrollScope.launch { follower.scroll(scrollState, ScrollEvent.BUFFER_BOTTOM) } },
+                onClick = {
+                    FollowDiagnostics.log.i { "[$windowName] jump-to-newest button | ${describeFollow()}" }
+                    scrollScope.launch { follower.scroll(scrollState, ScrollEvent.BUFFER_BOTTOM) }
+                },
                 // Clear of the scrollbar, which runs down the right edge.
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 12.dp),
             )
@@ -535,6 +542,7 @@ private fun WindowViewContent(
         }
     }
 
+    LogFollowChanges(windowName, follower, scrollState, lines.lastIndex)
     FollowTheBottom(
         follower = follower,
         scrollState = scrollState,

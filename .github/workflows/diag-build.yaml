@@ -1,0 +1,48 @@
+# DIAGNOSTIC BUILD ONLY: builds a Windows installer from a diag/* branch and uploads it as a workflow
+# artifact. Publishes no release and no update manifests, so nobody's updater sees it.
+name: Diagnostic Windows build
+
+on:
+  push:
+    branches: ['diag/**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      RELEASE_VERSION: v3.2.0-beta.6.diag.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up build environment
+        uses: NucleusFramework/Nucleus/.github/actions/setup-nucleus@v3.0.3
+        with:
+          java-version: '25'
+          packaging-tools: 'true'
+          graalvm: 'true'
+          setup-gradle: 'true'
+
+      - name: Build installer
+        shell: bash
+        env:
+          AZURE_TENANT_ID: 'dfe2ba9a-411b-4907-b6b0-59fe59aefc2d'
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: ./gradlew :desktopApp:packageGraalvmNsis --stacktrace --no-daemon
+
+      - name: Check that the packaged binary starts
+        shell: bash
+        run: desktopApp/build/compose/binaries/main/graalvm-app/warlock/warlock.exe --version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: warlock-diag-windows
+          retention-days: 30
+          path: desktopApp/build/compose/binaries/**/*.exe
+          if-no-files-found: error

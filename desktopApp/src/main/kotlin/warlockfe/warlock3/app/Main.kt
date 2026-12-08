@@ -112,6 +112,7 @@ private class WarlockCommand : CliktCommand() {
         validateLoginOptions()
 
         val logger = configureLogging()
+        startDiagnosticLog(logger)
         val crashReporting = startCrashReporting()
 
         FileKit.init("warlock")
@@ -327,6 +328,25 @@ private class WarlockCommand : CliktCommand() {
                 ),
         ).also { it.startIfConsented() }
 
+    // DIAGNOSTIC BUILD ONLY: everything logged at Info and up also goes to a file in the data
+    // directory, for a player to send back. The previous run's file is kept beside it as .1.
+    private fun startDiagnosticLog(logger: Logger) {
+        try {
+            val dir = File(appDirs.getUserDataDir())
+            dir.mkdirs()
+            val file = File(dir, "follow-diagnostics.log")
+            val previous = File(dir, "follow-diagnostics.1.log")
+            if (file.exists()) {
+                previous.delete()
+                file.renameTo(previous)
+            }
+            Logger.setLogWriters(platformLogWriter(), DiagnosticFileLogWriter(file))
+            logger.i { "Diagnostic log: ${file.absolutePath}, version $appVersion" }
+        } catch (e: Exception) {
+            logger.e(e) { "Could not start the diagnostic log" }
+        }
+    }
+
     private fun configureLogging(): Logger {
         // This governs third-party logging too: libraries that log through slf4j (ktor, and
         // dbus-java behind the file dialogs on Linux) are routed into Kermit by KermitSlf4jProvider.
@@ -420,3 +440,22 @@ fun main(args: Array<String>) =
         // Electron binary. We're a JVM app with no sandbox to disable, so drop the flag rather than
         // abort startup on an unknown option.
         .main(args.filterNot { it == "--no-sandbox" })
+
+/** DIAGNOSTIC BUILD ONLY: appends each log line, timestamped, to [file]. */
+private class DiagnosticFileLogWriter(
+    file: File,
+) : co.touchlab.kermit.LogWriter() {
+    private val out = java.io.PrintWriter(java.io.FileWriter(file, Charsets.UTF_8, true), true)
+
+    override fun log(
+        severity: Severity,
+        message: String,
+        tag: String,
+        throwable: Throwable?,
+    ) {
+        synchronized(this) {
+            out.println("${java.time.LocalDateTime.now()} ${severity.name.first()} $tag: $message")
+            throwable?.printStackTrace(out)
+        }
+    }
+}
