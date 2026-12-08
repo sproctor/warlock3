@@ -63,9 +63,16 @@ internal suspend fun LazyListState.applyScrollEvent(event: ScrollEvent) {
         ScrollEvent.PAGE_DOWN -> scrollBy(viewportHeight)
         ScrollEvent.LINE_UP -> scrollBy(-LINE_SCROLL_PX)
         ScrollEvent.LINE_DOWN -> scrollBy(LINE_SCROLL_PX)
-        ScrollEvent.BUFFER_BOTTOM -> if (lastIndex >= 0) scrollToItem(lastIndex)
+        ScrollEvent.BUFFER_BOTTOM -> if (lastIndex >= 0) jumpToBottom(lastIndex)
         ScrollEvent.BUFFER_TOP -> if (lastIndex >= 0) scrollToItem(0)
     }
+}
+
+private suspend fun LazyListState.jumpToBottom(lastIndex: Int) {
+    scrollToItem(lastIndex)
+    // A jump is not a scroll to Compose: clear the direction a scroll back left behind, or
+    // [FollowTheBottom] would take the next line's arrival as the user scrolling back again.
+    scrollBy(0f)
 }
 
 private const val LINE_SCROLL_PX = 20f

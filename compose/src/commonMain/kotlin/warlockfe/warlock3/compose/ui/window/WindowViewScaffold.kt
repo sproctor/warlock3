@@ -157,6 +157,7 @@ internal fun WindowViewScaffold(
                         style = uiState.style.mergeWith(defaultStyle),
                         font = uiState.font,
                         backgroundImage = window?.backgroundImage,
+                        followsNewText = window?.followsNewText ?: true,
                         openWindows = openWindows,
                         menuData = menuData,
                         onActionClick = onActionClick,
@@ -207,6 +208,7 @@ private fun WindowViewContent(
     style: StyleDefinition,
     font: FontConfig?,
     backgroundImage: ClientBackgroundImage?,
+    followsNewText: Boolean,
     openWindows: List<String>,
     menuData: WarlockMenuData?,
     onActionClick: (WarlockAction) -> Int?,
@@ -247,6 +249,9 @@ private fun WindowViewContent(
     val findController = LocalWindowFindController.current
     val findUiState by findController.state.collectAsState()
     val activeFind = findUiState?.takeIf { it.windowName == windowName }
+
+    // Keyed like the selection state below: on the phone, each tab follows or not on its own.
+    val follower = key(windowName) { rememberBottomFollower() }
 
     var clickOffset by remember { mutableStateOf<Offset?>(null) }
     var openMenuId by remember { mutableStateOf<Int?>(null) }
@@ -296,9 +301,9 @@ private fun WindowViewContent(
         // So the scroll macros can reach this window while it is composed; see [WindowScrollController].
         val scrollController = LocalWindowScrollController.current
         val scrollScope = rememberCoroutineScope()
-        DisposableEffect(scrollController, windowName, scrollState) {
+        DisposableEffect(scrollController, windowName, scrollState, follower) {
             val handler: (ScrollEvent) -> Unit = { event ->
-                scrollScope.launch { scrollState.applyScrollEvent(event) }
+                scrollScope.launch { follower.scroll(scrollState, event) }
             }
             scrollController.register(windowName, handler)
             onDispose { scrollController.unregister(windowName, handler) }
@@ -492,6 +497,15 @@ private fun WindowViewContent(
                 }
             }
         }
+        // Not on a window the game marks scroll='manual' (bounties, spells): it reads from the top and
+        // has no newest line to go to.
+        if (followsNewText && !follower.isFollowing && scrollState.canScrollForward) {
+            JumpToNewestButton(
+                onClick = { scrollScope.launch { follower.scroll(scrollState, ScrollEvent.BUFFER_BOTTOM) } },
+                // Clear of the scrollbar, which runs down the right edge.
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 12.dp),
+            )
+        }
         if (activeFind != null) {
             FindOverlay(
                 state = activeFind,
@@ -509,8 +523,8 @@ private fun WindowViewContent(
         actionContextMenu(clickOffset, menuData) { openMenuId = null }
     }
 
-    // Jump the current find match into view. While find is active, suppress the sticky auto-scroll
-    // below so newly-arriving lines don't yank the view away from the match.
+    // Jump the current find match into view. While find is active, hold the view
+    // (see FollowTheBottom below) so newly-arriving lines don't yank the view away from the match.
     LaunchedEffect(activeFind?.currentSerial) {
         val serial = activeFind?.currentSerial
         if (serial != null) {
@@ -521,24 +535,13 @@ private fun WindowViewContent(
         }
     }
 
-    var sticky by remember { mutableStateOf(true) }
-    val lastSerial = lines.lastOrNull()?.serialNumber
-    LaunchedEffect(lastSerial) {
-        if (lastSerial != null && sticky && activeFind == null) {
-            lines.lastIndex.takeIf { it > -1 }?.let { index ->
-                scrollState.scrollToItem(index)
-            }
-        }
-    }
-    LaunchedEffect(scrollState.lastScrolledBackward, scrollState.canScrollForward) {
-        // If the user scrolled back and they can scroll forward, stop being sticky
-        // if the window can't be scrolled forward, be sticky again
-        if (scrollState.lastScrolledBackward && scrollState.canScrollForward) {
-            sticky = false
-        } else if (!scrollState.canScrollForward) {
-            sticky = true
-        }
-    }
+    FollowTheBottom(
+        follower = follower,
+        scrollState = scrollState,
+        lastKey = lines.lastOrNull()?.serialNumber,
+        lastIndex = lines.lastIndex,
+        paused = activeFind != null || !followsNewText,
+    )
 }
 
 @Composable

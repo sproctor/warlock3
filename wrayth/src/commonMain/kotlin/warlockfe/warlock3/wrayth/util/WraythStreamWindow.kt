@@ -11,4 +11,7 @@ data class WraythStreamWindow(
     val applyStyling: Boolean = true,
     // The protocol's location attribute, verbatim; where the game suggests the window docks.
     val location: String? = null,
+    // `scroll='manual'`: the real client leaves the window where it is as text arrives rather than
+    // following the newest line. `auto` and no attribute at all both follow (lab-verified).
+    val scrollsManually: Boolean = false,
 )

@@ -88,6 +88,23 @@ class WraythGameStateTests {
         assertNull(client.roomMeta.value)
     }
 
+    // Lab-verified against Wrayth: a scroll='manual' window stays where it is as text arrives, while
+    // scroll='auto' and a window with no scroll attribute both follow the newest line.
+    @Test
+    fun onlyAManualScrollWindowStopsFollowingNewText() {
+        val client =
+            run(
+                "<mode id=\"GAME\"/>",
+                "<streamWindow id='bounty' title='Bounties' scroll='manual' resident='true' ifClosed='' location='right'/>",
+                "<streamWindow id='speech' title='Speech' scroll='auto' location='right' resident='true'/>",
+                "<streamWindow id='death' title='Deaths' location='left' resident='true' timestamp='on'/>",
+            )
+        val follows = client.windowInfo.value.associate { it.name to it.followsNewText }
+        assertEquals(false, follows["bounty"])
+        assertEquals(true, follows["speech"])
+        assertEquals(true, follows["death"])
+    }
+
     @Test
     fun pulse() {
         val client = run("<mode id=\"GAME\"/>", "<pulse mana=\"1\"/>")
