@@ -265,7 +265,13 @@ class GameWindowsTest {
 
             windows.onWindowInfo(bounty.copy(followsNewText = false))
 
-            assertEquals(false, windows.streamWindowUiState("bounty").windowInfo.value?.followsNewText)
+            assertEquals(
+                false,
+                windows
+                    .streamWindowUiState("bounty")
+                    .windowInfo.value
+                    ?.followsNewText,
+            )
         }
 
     @Test
