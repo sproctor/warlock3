@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.SystemFileSystem
 import warlockfe.warlock3.compose.deleteTestDir
 import warlockfe.warlock3.compose.testAppContainer
+import warlockfe.warlock3.compose.ui.window.StreamWindowData
 import warlockfe.warlock3.core.client.WarlockAction
 import warlockfe.warlock3.core.prefs.SettingsProblems
 import warlockfe.warlock3.core.prefs.config.CharacterConfigStore
@@ -250,6 +251,32 @@ class GameWindowsTest {
             assertEquals(emptyList(), windows.names())
             assertEquals(null, dao.rows.value[CHARACTER to "loot"])
             assertFalse(repository.isHidden(CHARACTER, "loot"))
+        }
+
+    @Test
+    fun aPhoneTabPicksUpWindowInfoThatArrivesAfterItShows() =
+        runTest {
+            val windows = windows()
+            val bounty = panel("bounty", resident = true).copy(windowType = WindowType.STREAM)
+            client.windowInfo.value = listOf(bounty)
+            advanceUntilIdle()
+            val tab = windows.streamWindowUiState("bounty")
+            assertTrue(tab.windowInfo.value?.followsNewText == true)
+
+            windows.onWindowInfo(bounty.copy(followsNewText = false))
+
+            assertEquals(false, windows.streamWindowUiState("bounty").windowInfo.value?.followsNewText)
+        }
+
+    @Test
+    fun aPhoneTabShownBeforeItsWindowInfoGetsItsStream() =
+        runTest {
+            val windows = windows()
+            assertEquals(null, windows.streamWindowUiState("bounty").data)
+
+            windows.onWindowInfo(panel("bounty", resident = true).copy(windowType = WindowType.STREAM))
+
+            assertTrue(windows.streamWindowUiState("bounty").data is StreamWindowData)
         }
 
     private companion object {

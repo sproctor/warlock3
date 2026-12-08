@@ -257,6 +257,13 @@ internal class GameWindows(
                     }
                 }
             }
+        // A phone tab caches its own state, built from whatever was known when it first showed.
+        tabWindowUiStates[info.name]?.let { uiState ->
+            uiState.windowInfo.value = info
+            if (uiState.data == null) {
+                tabWindowUiStates[info.name] = uiState.copy(data = createWindowData(info.windowType, info.name))
+            }
+        }
     }
 
     /**
