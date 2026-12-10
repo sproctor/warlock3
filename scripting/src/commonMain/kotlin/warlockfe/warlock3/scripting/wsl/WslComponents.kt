@@ -17,7 +17,7 @@ class WslComponents(
 
     override fun isBoolean(): Boolean = false
 
-    override fun getProperty(key: String): WslValue = client.getComponent(key)?.let { WslString(it.toString()) } ?: WslNull
+    override fun getProperty(key: String): WslValue = client.getComponent(key)?.let { WslString(it.toText()) } ?: WslNull
 
     override fun setProperty(
         key: String,
