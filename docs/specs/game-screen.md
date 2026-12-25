@@ -124,6 +124,15 @@ It has two parts:
 - **Panel window**: a structured panel of UI objects (progress bars and similar) rather than free
   text. Used for game-provided custom panels. Rendered with the window's background color.
 
+**The Timers window** is a panel of Warlock's own, titled "Timers", docked on the right until the user
+moves it. It opens at a GemStone login, or in any other Simutronics game at its first `<pulse>` (the
+regeneration pulse), and once closed stays closed like any other window. It has a row for each pool
+that pulses, **Mana Pulse** and **Vitals Pulse** (spirit and stamina), laid out like the game's Buffs
+panel: the time left, then a bar that drains as it runs down. The pools take turns. The next one counts
+down to the soonest its pulse can come (46 seconds after the last by default) and then reads "Ready";
+the other counts down twice that. Rows read "Waiting" before the first pulse, after a disconnect, and
+when a pulse has been missed.
+
 ### 4.3 Text stream window behavior
 
 This is where most reading happens, so its behaviors matter:
@@ -242,12 +251,6 @@ Three equal-width boxes in a row, each a rounded box with an icon and a text val
 - **Spell** (wand icon): the spell the character currently has prepared.
 
 Empty when nothing is held / prepared.
-
-Once a Simutronics game has sent a `<pulse>` (the regeneration pulse timer), a narrower fourth box
-labeled **Pulse** joins the row. It counts down to the next pulse and names its pool ("Mana" or
-"Vitals"). The game only gives a window, 46-75 seconds after the last pulse by default, so the box
-shows both ends until the window opens ("Mana in 12–41s"), then the latest it can come
-("Mana due, ≤20s"), then "overdue" if none arrives.
 
 ### 6.4 Status indicators (right side)
 
