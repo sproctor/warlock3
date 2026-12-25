@@ -51,15 +51,16 @@ internal fun pulseTimerObjects(
     listOf("Mana Pulse" to true, "Vitals Pulse" to false).flatMapIndexed { index, (name, mana) ->
         val timer = pulseTimer(pulse, mana, sincePulse)
         val id = if (mana) "manaPulse" else "vitalsPulse"
-        val top = DataDistance.Pixels(index * 16)
-        val height = DataDistance.Pixels(15)
+        val top = index * 16
         listOf(
             PanelObject.ProgressBar(
                 id = id,
                 left = DataDistance.Percent(Percentage(22)),
-                top = top,
+                // Level with the time beside it: a panel's label is 21 tall unless its text needs
+                // more, and the bar 15.
+                top = DataDistance.Pixels(top + 3),
                 width = DataDistance.Percent(Percentage(76)),
-                height = height,
+                height = DataDistance.Pixels(15),
                 align = null,
                 topAnchor = null,
                 leftAnchor = null,
@@ -70,10 +71,10 @@ internal fun pulseTimerObjects(
             PanelObject.Label(
                 id = "l$id",
                 left = DataDistance.Pixels(0),
-                top = top,
+                top = DataDistance.Pixels(top),
                 width = null,
-                // The bar's own height, so the time is level with it
-                height = height,
+                // Left to fit the text, which a phone's font size setting can make taller
+                height = null,
                 align = null,
                 topAnchor = null,
                 leftAnchor = null,
