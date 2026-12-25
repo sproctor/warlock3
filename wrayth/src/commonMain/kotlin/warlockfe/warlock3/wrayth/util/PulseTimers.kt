@@ -5,7 +5,7 @@ import warlockfe.warlock3.core.client.PanelJustify
 import warlockfe.warlock3.core.client.PanelObject
 import warlockfe.warlock3.core.client.Percentage
 import warlockfe.warlock3.core.client.PulseInfo
-import kotlin.time.Instant
+import kotlin.time.Duration
 
 /** The name of the client's own Timers window, a panel that holds [pulseTimerObjects]. */
 internal const val TIMERS_WINDOW = "warlocktimers"
@@ -17,8 +17,8 @@ internal data class PulseTimer(
 )
 
 /**
- * How long until the mana pulse, or with [mana] false the vitals (spirit and stamina) one, as of
- * [now].
+ * How long until the mana pulse, or with [mana] false the vitals (spirit and stamina) one,
+ * [sincePulse] after [pulse] came.
  *
  * Counts down to the soonest the pulse can come, as Saga's timer does, and then says "Ready": it is
  * due any moment. The two pools take turns, so the one that is not next is at least two pulses
@@ -28,12 +28,12 @@ internal data class PulseTimer(
 internal fun pulseTimer(
     pulse: PulseInfo?,
     mana: Boolean,
-    now: Instant,
+    sincePulse: Duration,
 ): PulseTimer {
     if (pulse == null) return PulseTimer("Waiting", 0)
     val isNext = pulse.manaNext == mana
     val totalMs = pulse.minSeconds * 1000L * (if (isNext) 1 else 2)
-    val leftMs = totalMs - (now - pulse.time).inWholeMilliseconds.coerceAtLeast(0)
+    val leftMs = totalMs - sincePulse.inWholeMilliseconds
     if (leftMs <= 0) return PulseTimer(if (isNext) "Ready" else "Waiting", 0)
     // Rounded up, as the roundtime counter is
     val seconds = (leftMs + 999) / 1000
@@ -46,10 +46,10 @@ internal fun pulseTimer(
 /** The Timers window's rows, laid out the way the game lays out its Buffs and Cooldowns panels. */
 internal fun pulseTimerObjects(
     pulse: PulseInfo?,
-    now: Instant,
+    sincePulse: Duration,
 ): List<PanelObject> =
     listOf("Mana Pulse" to true, "Vitals Pulse" to false).flatMapIndexed { index, (name, mana) ->
-        val timer = pulseTimer(pulse, mana, now)
+        val timer = pulseTimer(pulse, mana, sincePulse)
         val id = if (mana) "manaPulse" else "vitalsPulse"
         val top = DataDistance.Pixels(index * 16)
         val height = DataDistance.Pixels(15)

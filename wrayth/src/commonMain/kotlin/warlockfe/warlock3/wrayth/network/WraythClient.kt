@@ -145,6 +145,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TimeSource
 
 private val baseUri = Uri.parse("https://www.play.net/")
 
@@ -1297,12 +1298,15 @@ class WraythClient(
         val panel = windowRegistry.getOrCreatePanel(TIMERS_WINDOW)
         combine(_lastPulse, _disconnected) { pulse, disconnected -> pulse.takeUnless { disconnected } }
             .collectLatest { pulse ->
+                // Timed from here rather than from the pulse's own time: that is on the game's
+                // clock, which getCurrentTime() corrects as prompts come in, and a correction would
+                // move the countdown.
+                val received = TimeSource.Monotonic.markNow()
                 do {
-                    val now = getCurrentTime()
-                    pulseTimerObjects(pulse, now).forEach { panel.setObject(it) }
+                    val sincePulse = received.elapsedNow()
+                    pulseTimerObjects(pulse, sincePulse).forEach { panel.setObject(it) }
                     panel.updateState()
                     if (pulse == null) break
-                    val sincePulse = now - pulse.time
                     delay((1000L - sincePulse.inWholeMilliseconds.mod(1000L)).milliseconds)
                     // Past two pulses' time neither row changes any more.
                 } while (sincePulse <= (pulse.minSeconds * 2).seconds)

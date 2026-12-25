@@ -12,15 +12,14 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class PulseTimersTest {
-    private val start = Instant.fromEpochSeconds(1_798_207_450)
-    private val manaNext = PulseInfo(time = start, manaNext = true, minSeconds = 46, maxSeconds = 75)
+    private val manaNext = PulseInfo(time = Instant.fromEpochSeconds(1_798_207_450), manaNext = true, minSeconds = 46, maxSeconds = 75)
 
     private fun mana(
         after: Duration,
         pulse: PulseInfo = manaNext,
-    ) = pulseTimer(pulse, mana = true, now = start + after)
+    ) = pulseTimer(pulse, mana = true, sincePulse = after)
 
-    private fun vitals(after: Duration) = pulseTimer(manaNext, mana = false, now = start + after)
+    private fun vitals(after: Duration) = pulseTimer(manaNext, mana = false, sincePulse = after)
 
     @Test
     fun theNextPoolCountsDownToTheSoonestPulseThenIsReady() {
@@ -46,13 +45,8 @@ class PulseTimersTest {
     }
 
     @Test
-    fun aClockBehindThePulseStartsFromTheFullTime() {
-        assertEquals(PulseTimer("0:46", 100), mana((-2).seconds))
-    }
-
-    @Test
     fun thereIsARowForEachPoolBeforeAnyPulse() {
-        val objects = pulseTimerObjects(pulse = null, now = start)
+        val objects = pulseTimerObjects(pulse = null, sincePulse = 0.seconds)
         assertEquals(
             listOf("Mana Pulse", "Vitals Pulse"),
             objects.filterIsInstance<PanelObject.ProgressBar>().map { it.text },
