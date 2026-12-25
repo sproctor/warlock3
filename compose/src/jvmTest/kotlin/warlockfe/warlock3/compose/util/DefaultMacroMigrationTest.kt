@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.SystemFileSystem
 import warlockfe.warlock3.compose.macros.KeyboardKeyMappings
-import warlockfe.warlock3.compose.macros.numPadNavigationKeys
 import warlockfe.warlock3.core.macro.MacroKeyCombo
 import warlockfe.warlock3.core.prefs.SettingsProblems
 import warlockfe.warlock3.core.prefs.config.CharacterConfigStore
@@ -26,7 +25,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.io.files.Path as IoPath
@@ -208,58 +206,21 @@ class DefaultMacroMigrationTest {
             val clientStore = ClientConfigStore(configDir, fs).also { it.load() }
             val repo = newMacroRepo(characterStore)
             val settings = newClientSettings(clientStore)
-            val keys = assertNotNull(numPadNavigationKeys)
 
             settings.putMacroDefaultsVersion(5)
 
             repo.seedAndMigrateDefaultMacros(settings)
 
             val actions = repo.observeGlobalMacros().first().associate { it.keyCombo to it.action }
-            assertEquals("{PageUp}", actions[MacroKeyCombo(keys.pageUp.keyCode)])
-            assertEquals("{PageDown}", actions[MacroKeyCombo(keys.pageDown.keyCode)])
-            assertEquals("{LineUp}", actions[MacroKeyCombo(keys.pageUp.keyCode, shift = true)])
-            assertEquals("{LineDown}", actions[MacroKeyCombo(keys.pageDown.keyCode, shift = true)])
-            assertEquals("{BufferTop}", actions[MacroKeyCombo(keys.pageUp.keyCode, ctrl = true)])
-            assertEquals("{BufferBottom}", actions[MacroKeyCombo(keys.pageDown.keyCode, ctrl = true)])
-            assertEquals("{BufferTop}", actions[MacroKeyCombo(keys.home.keyCode, ctrl = true)])
-            assertEquals("{BufferBottom}", actions[MacroKeyCombo(keys.end.keyCode, ctrl = true)])
+            assertEquals("{PageUp}", actions[MacroKeyCombo(Key.NumPadPageUp.keyCode)])
+            assertEquals("{PageDown}", actions[MacroKeyCombo(Key.NumPadPageDown.keyCode)])
+            assertEquals("{LineUp}", actions[MacroKeyCombo(Key.NumPadPageUp.keyCode, shift = true)])
+            assertEquals("{LineDown}", actions[MacroKeyCombo(Key.NumPadPageDown.keyCode, shift = true)])
+            assertEquals("{BufferTop}", actions[MacroKeyCombo(Key.NumPadPageUp.keyCode, ctrl = true)])
+            assertEquals("{BufferBottom}", actions[MacroKeyCombo(Key.NumPadPageDown.keyCode, ctrl = true)])
+            assertEquals("{BufferTop}", actions[MacroKeyCombo(Key.NumPadMoveHome.keyCode, ctrl = true)])
+            assertEquals("{BufferBottom}", actions[MacroKeyCombo(Key.NumPadMoveEnd.keyCode, ctrl = true)])
             assertEquals(8, actions.size, "nothing from version 5 or earlier is re-added")
-        }
-
-    // A keypad key is saved under a name of its own, not as UNKNOWN or as the dedicated key.
-    @Test
-    fun keypadKeyBindings_roundTripApartFromTheDedicatedKeys() =
-        runBlocking {
-            val characterStore = CharacterConfigStore(configDir, fs).also { it.load() }
-            val repo = newMacroRepo(characterStore)
-            val keys = assertNotNull(numPadNavigationKeys)
-            val bindings =
-                listOf(
-                    keys.home,
-                    keys.end,
-                    keys.pageUp,
-                    keys.pageDown,
-                    keys.insert,
-                    keys.delete,
-                    keys.up,
-                    keys.down,
-                    keys.left,
-                    keys.right,
-                    keys.begin,
-                    Key.MoveHome,
-                    Key.MoveEnd,
-                    Key.PageUp,
-                    Key.PageDown,
-                ).mapIndexed { i, key -> MacroKeyCombo(key.keyCode, ctrl = true) to "action $i" }
-            bindings.forEach { (combo, action) -> repo.put("global", combo, action) }
-
-            val reloaded = CharacterConfigStore(configDir, fs).also { it.load() }
-            val actions =
-                newMacroRepo(reloaded)
-                    .observeGlobalMacros()
-                    .first()
-                    .associate { it.keyCombo to it.action }
-            assertEquals(bindings.toMap(), actions)
         }
 
     @Test

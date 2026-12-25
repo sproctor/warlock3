@@ -110,6 +110,18 @@ object KeyboardKeyMappings {
             "NUMPAD_EQUALS" to Key.NumPadEquals,
             "NUMPAD_LEFT_PAREN" to Key.NumPadLeftParenthesis,
             "NUMPAD_RIGHT_PAREN" to Key.NumPadRightParenthesis,
+            // The keypad with Num Lock off. Only the desktop sends these; Android and iOS send the
+            // dedicated keys. See also [platformKeyMap].
+            "NUMPAD_HOME" to Key.NumPadMoveHome,
+            "NUMPAD_END" to Key.NumPadMoveEnd,
+            "NUMPAD_PAGE_UP" to Key.NumPadPageUp,
+            "NUMPAD_PAGE_DOWN" to Key.NumPadPageDown,
+            "NUMPAD_INSERT" to Key.NumPadInsert,
+            "NUMPAD_DELETE" to Key.NumPadDelete,
+            "NUMPAD_UP" to Key.NumPadDirectionUp,
+            "NUMPAD_DOWN" to Key.NumPadDirectionDown,
+            "NUMPAD_LEFT" to Key.NumPadDirectionLeft,
+            "NUMPAD_RIGHT" to Key.NumPadDirectionRight,
             // Punctuation and Symbols
             "GRAVE" to Key.Grave,
             "MINUS" to Key.Minus,
@@ -204,7 +216,7 @@ object KeyboardKeyMappings {
             "SHIFT" to Key.ShiftLeft, // Generic Shift
             "META" to Key.MetaLeft, // Generic Meta/Windows/Command
             "UNKNOWN" to Key.Unknown,
-        ) + numPadNavigationKeyNames()
+        ) + platformKeyMap
 
     /**
      * Reverse mapping from Key to string code
@@ -226,21 +238,3 @@ object KeyboardKeyMappings {
      */
     fun getCode(key: Key): String? = reverseKeyMap[key]
 }
-
-private fun numPadNavigationKeyNames(): Map<String, Key> =
-    numPadNavigationKeys
-        ?.let {
-            mapOf(
-                "NUMPAD_HOME" to it.home,
-                "NUMPAD_END" to it.end,
-                "NUMPAD_PAGE_UP" to it.pageUp,
-                "NUMPAD_PAGE_DOWN" to it.pageDown,
-                "NUMPAD_INSERT" to it.insert,
-                "NUMPAD_DELETE" to it.delete,
-                "NUMPAD_UP" to it.up,
-                "NUMPAD_DOWN" to it.down,
-                "NUMPAD_LEFT" to it.left,
-                "NUMPAD_RIGHT" to it.right,
-                "NUMPAD_BEGIN" to it.begin,
-            )
-        }.orEmpty()

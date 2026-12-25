@@ -1,7 +1,6 @@
 package warlockfe.warlock3.compose.util
 
 import androidx.compose.ui.input.key.Key
-import warlockfe.warlock3.compose.macros.numPadNavigationKeys
 import warlockfe.warlock3.core.macro.MacroKeyCombo
 import warlockfe.warlock3.core.prefs.repositories.ClientSettingRepository
 import warlockfe.warlock3.core.prefs.repositories.MacroRepository
@@ -61,23 +60,17 @@ val defaultGlobalMacros: List<DefaultMacro> =
         DefaultMacro(MacroKeyCombo(Key.PageDown.keyCode, ctrl = true), "{BufferBottom}", 5),
         DefaultMacro(MacroKeyCombo(Key.MoveHome.keyCode, ctrl = true), "{BufferTop}", 5),
         DefaultMacro(MacroKeyCombo(Key.MoveEnd.keyCode, ctrl = true), "{BufferBottom}", 5),
-    ) + numPadScrollMacros()
-
-// The same scrolling keys on the keypad with Num Lock off, where the platform tells them apart from
-// the dedicated ones.
-private fun numPadScrollMacros(): List<DefaultMacro> {
-    val keys = numPadNavigationKeys ?: return emptyList()
-    return listOf(
-        DefaultMacro(MacroKeyCombo(keys.pageUp.keyCode), "{PageUp}", 6),
-        DefaultMacro(MacroKeyCombo(keys.pageDown.keyCode), "{PageDown}", 6),
-        DefaultMacro(MacroKeyCombo(keys.pageUp.keyCode, shift = true), "{LineUp}", 6),
-        DefaultMacro(MacroKeyCombo(keys.pageDown.keyCode, shift = true), "{LineDown}", 6),
-        DefaultMacro(MacroKeyCombo(keys.pageUp.keyCode, ctrl = true), "{BufferTop}", 6),
-        DefaultMacro(MacroKeyCombo(keys.pageDown.keyCode, ctrl = true), "{BufferBottom}", 6),
-        DefaultMacro(MacroKeyCombo(keys.home.keyCode, ctrl = true), "{BufferTop}", 6),
-        DefaultMacro(MacroKeyCombo(keys.end.keyCode, ctrl = true), "{BufferBottom}", 6),
+        // The same scrolling keys on the keypad with Num Lock off. Every platform seeds them, though only
+        // the desktop sends them, because the global macros sync between machines.
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageUp.keyCode), "{PageUp}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageDown.keyCode), "{PageDown}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageUp.keyCode, shift = true), "{LineUp}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageDown.keyCode, shift = true), "{LineDown}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageUp.keyCode, ctrl = true), "{BufferTop}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageDown.keyCode, ctrl = true), "{BufferBottom}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadMoveHome.keyCode, ctrl = true), "{BufferTop}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadMoveEnd.keyCode, ctrl = true), "{BufferBottom}", 6),
     )
-}
 
 /** Seeds the full current default set, but only when no global macros exist (used by reset-to-defaults). */
 suspend fun MacroRepository.insertDefaultMacrosIfNeeded() {
