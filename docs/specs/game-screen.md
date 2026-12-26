@@ -126,7 +126,8 @@ It has two parts:
 
 **The Timers window** is a panel of Warlock's own, titled "Timers", docked on the right until the user
 moves it. It opens at a GemStone login, or in any other Simutronics game at its first `<pulse>` (the
-regeneration pulse), and once closed stays closed like any other window. It has a row for each pool
+regeneration pulse), and once closed stays closed like any other window. The window list has it from the
+start in every Simutronics game, so a saved layout can restore it before any pulse. It has a row for each pool
 that pulses, **Mana Pulse** and **Vitals Pulse** (spirit and stamina), laid out like the game's Buffs
 panel: the time left, then a bar that drains as it runs down. The pools take turns. The next one counts
 down to the soonest its pulse can come (46 seconds after the last by default) and then reads "Ready"

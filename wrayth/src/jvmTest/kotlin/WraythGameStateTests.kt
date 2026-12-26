@@ -124,6 +124,13 @@ class WraythGameStateTests {
         val quiet = mutableListOf<ClientEvent>()
         run(*login, events = quiet)
         assertEquals(emptyList(), opened(quiet))
+        // Described all the same: a saved layout may restore it before any pulse
+        assertEquals(
+            WindowType.PANEL,
+            synchronized(quiet) { quiet.filterIsInstance<ClientWindowInfoEvent>().map { it.info } }
+                .single { it.name == "warlocktimers" }
+                .windowType,
+        )
 
         val pulsing = mutableListOf<ClientEvent>()
         run(*login, "<pulse mana=\"0\"/>", events = pulsing)

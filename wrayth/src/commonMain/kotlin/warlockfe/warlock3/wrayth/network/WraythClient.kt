@@ -223,6 +223,8 @@ class WraythClient(
     private val _lastPulse = MutableStateFlow<PulseInfo?>(null)
     override val lastPulse = _lastPulse.asStateFlow()
 
+    private var timersWindowOpened = false
+
     private val _objectives = MutableStateFlow<List<Objective>>(emptyList())
     override val objectives = _objectives.asStateFlow()
 
@@ -351,6 +353,7 @@ class WraythClient(
                 applyStyling = false,
             ),
         ).forEach { addWindow(it) }
+        announceTimersWindow()
         scope.launch { keepTimersCurrent() }
         scope.launch {
             socket.write(key + "\n")
@@ -1273,9 +1276,11 @@ class WraythClient(
         )
     }
 
-    /** Opens the client's own Timers window, the first time it is asked to. */
-    private suspend fun openTimersWindow() {
-        if (_windowInfo.value.any { it.name == TIMERS_WINDOW }) return
+    /**
+     * Describes the client's own Timers window without opening it, so that one the character's saved
+     * layout restores has its title and contents before any pulse.
+     */
+    private suspend fun announceTimersWindow() {
         // Placed and sized as the game's own timer panels (Buffs, Cooldowns) are.
         val info =
             WindowInfo(
@@ -1290,6 +1295,12 @@ class WraythClient(
             )
         _windowInfo.update { it + info }
         notifyListeners(ClientWindowInfoEvent(info))
+    }
+
+    /** Opens the Timers window, the first time it is asked to. */
+    private suspend fun openTimersWindow() {
+        if (timersWindowOpened) return
+        timersWindowOpened = true
         notifyListeners(ClientOpenWindowEvent(name = TIMERS_WINDOW))
     }
 
