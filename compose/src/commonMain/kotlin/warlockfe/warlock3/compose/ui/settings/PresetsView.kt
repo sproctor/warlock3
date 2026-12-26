@@ -1,4 +1,4 @@
-package warlockfe.warlock3.compose.desktop.ui.settings
+package warlockfe.warlock3.compose.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import org.jetbrains.jewel.foundation.theme.LocalContentColor
-import org.jetbrains.jewel.ui.component.Text
 import warlockfe.warlock3.compose.components.DEFAULT_PANEL_SCALE
 import warlockfe.warlock3.compose.components.FontPickerDialog
 import warlockfe.warlock3.compose.components.GENERIC_SAMPLE
@@ -37,11 +35,11 @@ import warlockfe.warlock3.compose.components.fontLabel
 import warlockfe.warlock3.compose.components.formatPanelScale
 import warlockfe.warlock3.compose.components.sampleFor
 import warlockfe.warlock3.compose.components.toFontConfig
+import warlockfe.warlock3.compose.shim.WarlockHeading
 import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
-import warlockfe.warlock3.compose.ui.settings.PresetsViewModel
-import warlockfe.warlock3.compose.ui.settings.SettingsListScaffold
-import warlockfe.warlock3.compose.ui.settings.resolvedWindowBackground
+import warlockfe.warlock3.compose.shim.WarlockSecondaryText
+import warlockfe.warlock3.compose.shim.WarlockText
 import warlockfe.warlock3.compose.util.LocalDarkTheme
 import warlockfe.warlock3.compose.util.LocalSkin
 import warlockfe.warlock3.compose.util.toColorPalette
@@ -88,7 +86,7 @@ private fun PresetItem.sample(): StyleSample =
  * which is not part of any style layer.
  */
 @Composable
-fun DesktopPresetsView(
+fun PresetsView(
     viewModel: PresetsViewModel,
     characters: List<GameCharacter>,
     modifier: Modifier = Modifier,
@@ -191,7 +189,7 @@ fun DesktopPresetsView(
         if (current == null) {
             // Base text and the monospace font stand apart from the named presets: they get their own
             // "Base" heading above, matching the "Presets" heading below, rather than sitting in the list.
-            Text("Base")
+            WarlockHeading("Base")
             Spacer(Modifier.height(8.dp))
             PresetListRow(PresetItem.Base, chipStyle(PresetItem.Base), windowBackground) { selectedItem = PresetItem.Base }
             FontRow(
@@ -213,7 +211,7 @@ fun DesktopPresetsView(
                 onSave = viewModel::savePanelScale,
             )
             Spacer(Modifier.height(16.dp))
-            Text("Presets")
+            WarlockHeading("Presets")
             Spacer(Modifier.height(8.dp))
             WarlockScrollableColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 WarlockStyle.presets.forEach { style ->
@@ -225,7 +223,7 @@ fun DesktopPresetsView(
             val model = modelFor(current)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WarlockOutlinedButton(onClick = { selectedItem = null }, text = "< Back")
-                Text(current.label())
+                WarlockText(current.label())
             }
             Spacer(Modifier.height(12.dp))
             WarlockScrollableColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -267,8 +265,8 @@ private fun PresetListRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         StyleChip(resolved = resolved, windowBackground = windowBackground)
-        Text(item.label(), modifier = Modifier.weight(1f))
-        Text(backgroundLabel(resolved.background), color = LocalContentColor.current.copy(alpha = 0.6f))
+        WarlockText(item.label(), modifier = Modifier.weight(1f))
+        WarlockSecondaryText(backgroundLabel(resolved.background))
     }
 }
 
@@ -297,7 +295,7 @@ private fun FontRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(label, modifier = Modifier.width(120.dp))
+        WarlockText(label, modifier = Modifier.width(120.dp))
         WarlockOutlinedButton(onClick = { editing = true }, text = font.fontLabel())
     }
 }
@@ -322,16 +320,15 @@ private fun PanelScaleRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Panel scale", modifier = Modifier.width(120.dp))
+            WarlockText("Panel scale", modifier = Modifier.width(120.dp))
             WarlockOutlinedButton(onClick = { step(-PANEL_SCALE_STEP) }, text = "-")
-            Text(formatPanelScale(current), modifier = Modifier.width(48.dp))
+            WarlockText(formatPanelScale(current), modifier = Modifier.width(48.dp))
             WarlockOutlinedButton(onClick = { step(PANEL_SCALE_STEP) }, text = "+")
             WarlockOutlinedButton(onClick = { onSave(null) }, text = "Reset")
         }
-        Text(
+        WarlockSecondaryText(
             PANEL_SCALE_HELP,
             modifier = Modifier.padding(start = 128.dp, top = 4.dp),
-            color = LocalContentColor.current.copy(alpha = 0.6f),
         )
     }
 }

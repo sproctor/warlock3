@@ -46,6 +46,14 @@ actual fun WarlockText(
 }
 
 @Composable
+actual fun WarlockHeading(
+    text: String,
+    modifier: Modifier,
+) {
+    Text(text, modifier = modifier, style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
 actual fun WarlockSecondaryText(
     text: String,
     modifier: Modifier,
