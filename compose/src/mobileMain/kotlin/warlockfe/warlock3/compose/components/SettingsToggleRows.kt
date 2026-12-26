@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -19,8 +18,8 @@ import androidx.compose.ui.unit.dp
 
 // Settings screens repeated these label-plus-control rows inline a dozen times. The control takes
 // `onCheckedChange = null` / `onClick = null` because the surrounding row owns the toggle/select
-// semantics (so tapping the label works too). RadioButtonRow mirrors Jewel's, which the desktop
-// screens use directly; the checkbox row is the shared WarlockCheckboxRow.
+// semantics (so tapping the label works too). Shared screens reach RadioRow as WarlockRadioRow, and
+// have WarlockCheckboxRow for checkboxes.
 
 /** A label and a Material [Switch] in a single [toggleable] row. */
 @Composable
@@ -70,7 +69,6 @@ fun RadioRow(
         RadioButton(selected = selected, onClick = null)
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(start = 16.dp),
         )
     }

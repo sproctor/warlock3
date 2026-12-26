@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 
 // The controls a shared screen is built from. Each platform draws them in its own design system:
@@ -70,6 +71,15 @@ expect fun WarlockCheckboxRow(
     modifier: Modifier = Modifier,
 )
 
+/** One option of a group, with its label; clicking either picks it. */
+@Composable
+expect fun WarlockRadioRow(
+    selected: Boolean,
+    onClick: () -> Unit,
+    text: String,
+    modifier: Modifier = Modifier,
+)
+
 /**
  * A read-only dropdown of [items], showing [selected] as [dropdownSelectedIndex] picks it: nothing
  * for a null that is not one of the items, the first item for a value no longer in the list.
@@ -100,12 +110,16 @@ expect fun WarlockTextField(
     placeholder: String? = null,
 )
 
-/** A [WarlockTextField] for a form, with [label] naming it whether or not it is empty. */
+/**
+ * A [WarlockTextField] for a form, with [label] naming it whether or not it is empty. [error] says
+ * what is wrong with its text, or is null when nothing is.
+ */
 @Composable
 expect fun WarlockLabeledTextField(
     state: TextFieldState,
     label: String,
     modifier: Modifier = Modifier,
+    error: String? = null,
 )
 
 /**
@@ -146,5 +160,20 @@ expect fun WarlockScrollableColumn(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit,
+)
+
+/**
+ * A dialog holding a form: its fields, laid out in a column, over a Cancel button and one that
+ * submits it. [desktopSize] is the size its window opens at on desktop; on mobile it fits its content.
+ */
+@Composable
+expect fun WarlockFormDialog(
+    title: String,
+    onDismissRequest: () -> Unit,
+    onSubmit: () -> Unit,
+    desktopSize: DpSize,
+    submitText: String = "Save",
+    submitEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 )

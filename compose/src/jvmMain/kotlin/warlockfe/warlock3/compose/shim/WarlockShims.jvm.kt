@@ -23,6 +23,7 @@ import org.jetbrains.jewel.ui.component.CheckboxRow
 import org.jetbrains.jewel.ui.component.DefaultButton
 import org.jetbrains.jewel.ui.component.Divider
 import org.jetbrains.jewel.ui.component.OutlinedButton
+import org.jetbrains.jewel.ui.component.RadioButtonRow
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.TextField
 
@@ -91,6 +92,16 @@ actual fun WarlockCheckboxRow(
 }
 
 @Composable
+actual fun WarlockRadioRow(
+    selected: Boolean,
+    onClick: () -> Unit,
+    text: String,
+    modifier: Modifier,
+) {
+    RadioButtonRow(selected = selected, onClick = onClick, text = text, modifier = modifier)
+}
+
+@Composable
 actual fun WarlockTextField(
     state: TextFieldState,
     modifier: Modifier,
@@ -115,9 +126,11 @@ actual fun WarlockLabeledTextField(
     state: TextFieldState,
     label: String,
     modifier: Modifier,
+    error: String?,
 ) {
     LabeledField(label, modifier) {
         WarlockTextField(state = state, modifier = Modifier.fillMaxWidth())
+        error?.let { Text(it) }
     }
 }
 
