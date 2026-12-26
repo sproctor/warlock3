@@ -1,6 +1,5 @@
 package warlockfe.warlock3.compose.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,12 +55,13 @@ fun CrashReportsView(
     ScrollableColumn(modifier.fillMaxSize()) {
         Text(CrashReportingText.SETTINGS_DESCRIPTION, modifier = Modifier.padding(16.dp))
         ListItem(
-            modifier = Modifier.clickable { crashReporting.setConsent(consent != true) },
-            headlineContent = { Text(CrashReportingText.SETTING_LABEL) },
+            onClick = { crashReporting.setConsent(consent != true) },
             trailingContent = {
                 Switch(checked = consent == true, onCheckedChange = { crashReporting.setConsent(it) })
             },
-        )
+        ) {
+            Text(CrashReportingText.SETTING_LABEL)
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -81,10 +81,11 @@ fun CrashReportsView(
         }
         reports.forEach { report ->
             ListItem(
-                modifier = Modifier.clickable { selected = report },
-                headlineContent = { Text(report.displayTime()) },
+                onClick = { selected = report },
                 supportingContent = { Text(report.summary, maxLines = 2) },
-            )
+            ) {
+                Text(report.displayTime())
+            }
         }
     }
 

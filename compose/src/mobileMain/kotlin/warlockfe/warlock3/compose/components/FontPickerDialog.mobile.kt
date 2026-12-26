@@ -1,7 +1,6 @@
 package warlockfe.warlock3.compose.components
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -163,11 +162,10 @@ private fun FontFamilyPickerDialog(state: FontPickerState) {
                 ) {
                     state.filteredFamilies.forEach { family ->
                         ListItem(
-                            modifier =
-                                Modifier.clickable {
-                                    state.selectedFamily = family.familyName
-                                    state.familyPickerOpen = false
-                                },
+                            onClick = {
+                                state.selectedFamily = family.familyName
+                                state.familyPickerOpen = false
+                            },
                             colors =
                                 if (family.familyName == state.selectedFamily) {
                                     ListItemDefaults.colors(
@@ -176,15 +174,14 @@ private fun FontFamilyPickerDialog(state: FontPickerState) {
                                 } else {
                                     ListItemDefaults.colors()
                                 },
-                            headlineContent = {
-                                Text(
-                                    text = "The quick brown fox jumps over the lazy dog",
-                                    fontFamily = family.fontFamily,
-                                    maxLines = 1,
-                                )
-                            },
                             supportingContent = { Text(text = family.familyName) },
-                        )
+                        ) {
+                            Text(
+                                text = "The quick brown fox jumps over the lazy dog",
+                                fontFamily = family.fontFamily,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }

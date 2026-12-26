@@ -30,7 +30,6 @@ fun CharactersView(
     ScrollableColumn(modifier.fillMaxSize()) {
         allCharacters.forEach { character ->
             ListItem(
-                headlineContent = { Text(character.name) },
                 supportingContent = { Text(character.gameCode) },
                 trailingContent = {
                     IconButton(onClick = { deleting = character }) {
@@ -40,7 +39,9 @@ fun CharactersView(
                         )
                     }
                 },
-            )
+            ) {
+                Text(character.name)
+            }
         }
     }
 
