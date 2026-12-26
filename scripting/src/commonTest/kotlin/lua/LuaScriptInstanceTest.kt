@@ -1,5 +1,6 @@
 package warlockfe.warlock3.scripting.lua
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
@@ -8,6 +9,7 @@ import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -456,6 +458,31 @@ class LuaScriptInstanceTest {
             }
         }
         assertEquals(listOf("ping.wav"), soundPlayer.playedSounds)
+    }
+
+    @Test
+    fun aSoundStillLoadingWhenItsScriptEndsIsPlayed() {
+        val scriptIsOver = CompletableDeferred<Unit>()
+        val played = CompletableDeferred<String>()
+        val soundPlayer =
+            object : SoundPlayer {
+                override suspend fun playSound(filename: String): String? {
+                    scriptIsOver.await()
+                    played.complete(filename)
+                    return null
+                }
+            }
+        val instance = createInstance("""playSound("ping.wav")""", soundPlayer = soundPlayer)
+        runBlocking {
+            instance.start(FakeWarlockClient(), "", onStop = {}, commandHandler = { SendCommandType.COMMAND })
+            withTimeout(10.seconds) {
+                // The scope is cancelled as the script ends, and with it anything the script owns.
+                instance.scope.coroutineContext.job
+                    .join()
+                scriptIsOver.complete(Unit)
+                assertEquals("ping.wav", played.await())
+            }
+        }
     }
 
     @Test

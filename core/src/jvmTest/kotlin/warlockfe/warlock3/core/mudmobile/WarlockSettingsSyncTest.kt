@@ -12,6 +12,7 @@ import kotlinx.io.readString
 import kotlinx.io.writeString
 import org.junit.Test
 import warlockfe.warlock3.core.prefs.config.CharacterConfigStore
+import warlockfe.warlock3.core.util.bestEffort
 import warlockfe.warlock3.core.util.sha256Hex
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -35,7 +36,7 @@ class WarlockSettingsSyncTest {
 
     @AfterTest
     fun cleanup() {
-        runCatching {
+        bestEffort("delete the test directory") {
             Files
                 .walk(
                     java.nio.file.Path

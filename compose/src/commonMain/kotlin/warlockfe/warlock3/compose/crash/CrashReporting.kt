@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.io.buffered
@@ -52,7 +52,7 @@ data class CrashReport(
 
 /** When the report was saved, in local time, to the minute. */
 fun CrashReport.displayTime(): String {
-    val local = time.toLocalDateTime(TimeZone.currentSystemDefault())
+    val local = time.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
 
     fun Int.pad() = toString().padStart(2, '0')
     return "${local.year}-${local.month.number.pad()}-${local.day.pad()} ${local.hour.pad()}:${local.minute.pad()}"

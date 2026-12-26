@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.concurrent.atomics.plusAssign
 
 /**
  * The lines behind [WarlockClient.streamLines]. A client asks [isWatched] before building a line's
@@ -54,7 +55,7 @@ class StreamLineFeed {
      * once [isWatched] says it has some.
      */
     fun send(event: ClientTextEvent) {
-        sent.incrementAndFetch()
+        sent += 1
         val id = event.streamId ?: "main"
         for (collector in collectors.value) {
             if (collector.stream.equals(id, ignoreCase = true)) collector.lines.trySend(event)

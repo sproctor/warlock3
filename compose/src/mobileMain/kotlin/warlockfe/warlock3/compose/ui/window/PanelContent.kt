@@ -12,7 +12,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -279,7 +279,7 @@ private fun EditBox(
                 .fillMaxSize()
                 .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall)
                 .focusRequester(focusRequester),
-        inputTransformation = data.maxChars?.let { InputTransformation.maxLength(it) },
+        inputTransformation = data.maxChars?.let { InputTransformation.maxLengthReject(it) },
         textStyle = LocalPanelTextStyle.current.copy(color = LocalContentColor.current),
         cursorBrush = SolidColor(LocalContentColor.current),
         lineLimits = TextFieldLineLimits.SingleLine,
