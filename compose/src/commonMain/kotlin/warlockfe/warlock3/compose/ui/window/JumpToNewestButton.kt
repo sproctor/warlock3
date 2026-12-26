@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.unit.Dp
@@ -39,6 +40,9 @@ internal fun JumpToNewestButton(
                 .clip(CircleShape)
                 .background(buttonBackground)
                 .border(Dp.Hairline, buttonBorder, CircleShape)
+                // A click takes focus on desktop, and this button goes away once clicked: the focus
+                // would go with it, and with that every key the game view listens for.
+                .focusProperties { canFocus = false }
                 .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

@@ -68,6 +68,29 @@ class BottomFollowerTest {
         }
 
     @Test
+    fun bufferTopKeepsFollowingWhileTheTextFits() =
+        withWindow(lineCount = 3) {
+            macro(ScrollEvent.BUFFER_TOP)
+            write(linesPerFrame = 3, frames = 10)
+
+            assertShowsTheNewestLine()
+        }
+
+    // Nothing is written here: in a quiet window no later line comes along to make up for the jump.
+    @Test
+    fun bufferBottomInterruptsAWheelScroll() =
+        withWindow {
+            scrollBackWithTheWheel(framesAfter = 2)
+            assertFalse(follower.isFollowing, "the wheel scroll has not started")
+
+            macro(ScrollEvent.BUFFER_BOTTOM)
+            assertShowsTheNewestLine()
+
+            scrollBackWithTheWheel()
+            assertFalse(follower.isFollowing, "the wheel no longer scrolls")
+        }
+
+    @Test
     fun aScrollBackHoldsTheView() =
         withWindow {
             scrollBackWithTheWheel()
@@ -119,7 +142,7 @@ class BottomFollowerTest {
             frames(framesAfter)
         }
 
-        fun scrollBackWithTheWheel() {
+        fun scrollBackWithTheWheel(framesAfter: Int = 30) {
             call {
                 scene.sendPointerEvent(
                     PointerEventType.Scroll,
@@ -128,7 +151,7 @@ class BottomFollowerTest {
                     timeMillis = frameTime / 1_000_000,
                 )
             }
-            frames(30)
+            frames(framesAfter)
         }
 
         fun assertShowsTheNewestLine() {
@@ -145,11 +168,14 @@ class BottomFollowerTest {
         }
     }
 
-    private fun withWindow(block: Window.() -> Unit) {
+    private fun withWindow(
+        lineCount: Int = 200,
+        block: Window.() -> Unit,
+    ) {
         val thread = Executors.newSingleThreadExecutor()
 
         fun <T> call(action: () -> T): T = thread.submit(Callable(action)).get()
-        val lines = mutableStateListOf<Int>().apply { repeat(200) { add(it) } }
+        val lines = mutableStateListOf<Int>().apply { repeat(lineCount) { add(it) } }
         val state = LazyListState()
         val follower = BottomFollower()
         lateinit var scope: CoroutineScope

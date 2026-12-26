@@ -30,18 +30,16 @@ internal fun rememberBottomFollower(): BottomFollower = remember { BottomFollowe
 
 /**
  * Applies a scroll macro to this window, with what it means for following: `{BufferBottom}` resumes
- * it and `{BufferTop}` stops it. The other scrolls move the list, and [FollowTheBottom] sees them.
+ * it and `{BufferTop}` stops it, unless the text all fits and the top is the bottom too. The other
+ * scrolls move the list, and [FollowTheBottom] sees them.
  */
 internal suspend fun BottomFollower.scroll(
     state: LazyListState,
     event: ScrollEvent,
 ) {
-    when (event) {
-        ScrollEvent.BUFFER_BOTTOM -> isFollowing = true
-        ScrollEvent.BUFFER_TOP -> isFollowing = false
-        else -> Unit
-    }
+    if (event == ScrollEvent.BUFFER_BOTTOM) isFollowing = true
     state.applyScrollEvent(event)
+    if (event == ScrollEvent.BUFFER_TOP && state.canScrollForward) isFollowing = false
 }
 
 /**

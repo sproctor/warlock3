@@ -119,7 +119,6 @@ internal fun WindowViewScaffold(
     modifier: Modifier = Modifier,
 ) {
     val window by uiState.windowInfo
-    val scrollState = rememberLazyListState()
 
     val title = (window?.title ?: uiState.name) + (window?.subtitle ?: "")
     val currentOnSelect by rememberUpdatedState(onSelect)
@@ -143,28 +142,33 @@ internal fun WindowViewScaffold(
 
             when (val data = uiState.data) {
                 is StreamWindowData -> {
-                    WindowViewContent(
-                        modifier =
-                            Modifier.addTextContextMenuOptions(
-                                canHide = canHide,
-                                showSettingsDialog = onOpenWindowSettings,
-                                onClearClick = clearStream,
-                                onCloseClick = onCloseClick,
-                            ),
-                        windowName = uiState.name,
-                        stream = data.stream,
-                        scrollState = scrollState,
-                        style = uiState.style.mergeWith(defaultStyle),
-                        font = uiState.font,
-                        backgroundImage = window?.backgroundImage,
-                        followsNewText = window?.followsNewText ?: true,
-                        openWindows = openWindows,
-                        menuData = menuData,
-                        onActionClick = onActionClick,
-                        defaultFontSize = defaultFontSize,
-                        listContainer = listContainer,
-                        actionContextMenu = actionContextMenu,
-                    )
+                    // The phone runs every tab through this one call site. Keyed, each window has its
+                    // own scroll position, following and selection; shared, those would carry into
+                    // the next tab, and point at rows that are already gone.
+                    key(uiState.name) {
+                        WindowViewContent(
+                            modifier =
+                                Modifier.addTextContextMenuOptions(
+                                    canHide = canHide,
+                                    showSettingsDialog = onOpenWindowSettings,
+                                    onClearClick = clearStream,
+                                    onCloseClick = onCloseClick,
+                                ),
+                            windowName = uiState.name,
+                            stream = data.stream,
+                            scrollState = rememberLazyListState(),
+                            style = uiState.style.mergeWith(defaultStyle),
+                            font = uiState.font,
+                            backgroundImage = window?.backgroundImage,
+                            followsNewText = window?.followsNewText ?: true,
+                            openWindows = openWindows,
+                            menuData = menuData,
+                            onActionClick = onActionClick,
+                            defaultFontSize = defaultFontSize,
+                            listContainer = listContainer,
+                            actionContextMenu = actionContextMenu,
+                        )
+                    }
                 }
 
                 is PanelWindowData -> {
@@ -250,8 +254,7 @@ private fun WindowViewContent(
     val findUiState by findController.state.collectAsState()
     val activeFind = findUiState?.takeIf { it.windowName == windowName }
 
-    // Keyed like the selection state below: on the phone, each tab follows or not on its own.
-    val follower = key(windowName) { rememberBottomFollower() }
+    val follower = rememberBottomFollower()
 
     var clickOffset by remember { mutableStateOf<Offset?>(null) }
     var openMenuId by remember { mutableStateOf<Int?>(null) }
@@ -268,9 +271,7 @@ private fun WindowViewContent(
     }
 
     Box(modifier.fillMaxSize()) {
-        // Keyed because the phone runs every tab through this one call site: a shared state would
-        // carry a selection into the next window, anchored in rows that are already gone.
-        val state = key(windowName) { rememberWindowSelectionState() }
+        val state = rememberWindowSelectionState()
         // Keeps the rows a selection may be anchored in composed while it lives, and drops the
         // selection when one of them goes anyway; see [SelectionRowPins] for why Compose's own
         // pinning is not enough. The indices line up because this lambda is replaced on every
