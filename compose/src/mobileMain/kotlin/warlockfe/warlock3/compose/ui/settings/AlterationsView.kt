@@ -38,6 +38,7 @@ import warlockfe.warlock3.compose.generated.resources.Res
 import warlockfe.warlock3.compose.generated.resources.add
 import warlockfe.warlock3.compose.generated.resources.delete
 import warlockfe.warlock3.compose.generated.resources.edit
+import warlockfe.warlock3.compose.util.regexErrorMessage
 import warlockfe.warlock3.core.client.GameCharacter
 import warlockfe.warlock3.core.prefs.models.AlterationEntity
 import kotlin.uuid.Uuid
@@ -174,12 +175,7 @@ fun EditAlterationDialog(
                 LaunchedEffect(pattern) {
                     snapshotFlow { pattern.text.toString() }
                         .collectLatest {
-                            try {
-                                Regex(it)
-                                patternError = null
-                            } catch (e: Exception) {
-                                patternError = e.message
-                            }
+                            patternError = regexErrorMessage(it)
                         }
                 }
                 TextField(
