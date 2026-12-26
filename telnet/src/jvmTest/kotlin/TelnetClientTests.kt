@@ -258,10 +258,9 @@ class TelnetClientTests {
         runBlocking<Unit> {
             send("You are standing in a field.\r\nHP:10 > ")
             val prompt = await("prompt") { mainCalls().filterIsInstance<StreamCall.Partial>().firstOrNull() }
+            await("prompt event") { eventsSnapshot().firstOrNull { it is ClientPromptEvent } }
             assertEquals("HP:10 > ", prompt.text.toText())
             assertTrue(prompt.isPrompt)
-            await("prompt event") { eventsSnapshot().firstOrNull { it is ClientPromptEvent } }
-            Unit
         }
 
     @Test

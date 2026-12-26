@@ -39,6 +39,7 @@ import warlockfe.warlock3.core.text.WarlockColor
 import warlockfe.warlock3.core.text.toLayer
 import warlockfe.warlock3.core.util.SoundPlayer
 import warlockfe.warlock3.core.util.WarlockDirs
+import warlockfe.warlock3.core.util.bestEffort
 import warlockfe.warlock3.core.window.BackgroundFlash
 import warlockfe.warlock3.core.window.PanelState
 import warlockfe.warlock3.core.window.TextStream
@@ -283,9 +284,10 @@ private suspend fun runConnection(
         val ready = CompletableDeferred<Unit>()
         subscribed.add(ready)
         scope.launch {
+            var fired = 0L
             client.eventFlow.onSubscription { ready.complete(Unit) }.collect { event ->
                 if (event is ClientTextEvent) {
-                    for (trigger in SCRIPT_TRIGGERS) trigger.containsMatchIn(event.text)
+                    for (trigger in SCRIPT_TRIGGERS) if (trigger.containsMatchIn(event.text)) fired++
                 }
             }
         }
@@ -509,13 +511,13 @@ private class ReplayServer(
         } catch (_: Exception) {
             // Connection torn down; nothing to do.
         } finally {
-            runCatching { socket.close() }
+            bestEffort("close a client socket") { socket.close() }
         }
     }
 
     fun stop() {
-        runCatching { serverSocket.close() }
-        live.forEach { runCatching { it.close() } }
+        bestEffort("close the server socket") { serverSocket.close() }
+        live.forEach { bestEffort("close a client socket") { it.close() } }
         workers.shutdownNow()
     }
 

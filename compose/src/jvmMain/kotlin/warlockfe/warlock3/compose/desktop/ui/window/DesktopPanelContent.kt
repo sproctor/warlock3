@@ -14,7 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -352,7 +352,7 @@ private fun EditBox(
                 .border(1.dp, if (focused) colors.borderFocused else colors.border, RoundedCornerShape(2.dp))
                 .focusRequester(focusRequester)
                 .onFocusChanged { focused = it.isFocused },
-        inputTransformation = data.maxChars?.let { InputTransformation.maxLength(it) },
+        inputTransformation = data.maxChars?.let { InputTransformation.maxLengthReject(it) },
         textStyle = LocalPanelTextStyle.current.copy(color = textColor),
         cursorBrush = SolidColor(textColor),
         lineLimits = TextFieldLineLimits.SingleLine,

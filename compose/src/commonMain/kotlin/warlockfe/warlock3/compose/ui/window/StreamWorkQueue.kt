@@ -12,7 +12,7 @@ import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.decrementAndFetch
-import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.concurrent.atomics.plusAssign
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.ExperimentalTime
@@ -138,7 +138,7 @@ class StreamWorkQueue(
         }
         // Profiling enabled: wrap the op so the consumer records its queue-wait, exec time, and depth.
         val submittedAt = TimeSource.Monotonic.markNow()
-        pending.incrementAndFetch()
+        pending += 1
         channel.send {
             val depth = pending.decrementAndFetch()
             val waited = submittedAt.elapsedNow()

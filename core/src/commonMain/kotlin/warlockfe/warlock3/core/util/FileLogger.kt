@@ -11,7 +11,7 @@ import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.io.IOException
 import kotlinx.io.files.Path
@@ -48,7 +48,7 @@ class FileLogger private constructor(
         try {
             channel.send(
                 if (addTimestamps) {
-                    val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                    val now = Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone())
                     val dateString = now.toString()
                     if (logType == LogType.COMPLETE) {
                         "<timestamp time=\"$dateString\"/>$message\n"
@@ -82,7 +82,7 @@ class FileLogger private constructor(
 
         fun getLogger(
             directory: Path,
-            timestamp: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+            timestamp: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()),
         ): FileLogger? {
             val formattedDate = fileDateFormat.format(timestamp)
             val path = Path(directory, "$formattedDate.log")

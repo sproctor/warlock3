@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -27,6 +28,7 @@ import kotlin.test.assertNull
  * (see settleRevealRequests), so the view model must say when that is: no settings until they load,
  * then settings tagged with the character they belong to.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class WindowsViewModelTest {
     private lateinit var dir: java.nio.file.Path
     private val store = ViewModelStore()
