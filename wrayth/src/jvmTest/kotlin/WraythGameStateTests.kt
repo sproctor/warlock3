@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.files.SystemFileSystem
 import warlockfe.warlock3.core.client.ClientEvent
+import warlockfe.warlock3.core.client.ClientOpenWindowEvent
 import warlockfe.warlock3.core.client.ClientWindowInfoEvent
 import warlockfe.warlock3.core.prefs.SettingsProblems
 import warlockfe.warlock3.core.prefs.config.ClientConfigStore
@@ -16,6 +17,8 @@ import warlockfe.warlock3.core.prefs.repositories.CharacterRepository
 import warlockfe.warlock3.core.prefs.repositories.ClientSettingRepository
 import warlockfe.warlock3.core.prefs.repositories.LoggingRepository
 import warlockfe.warlock3.core.util.WarlockDirs
+import warlockfe.warlock3.core.window.WindowLocation
+import warlockfe.warlock3.core.window.WindowType
 import warlockfe.warlock3.wrayth.network.WraythClient
 import java.nio.file.Files
 import kotlin.test.Test
@@ -94,6 +97,48 @@ class WraythGameStateTests {
         val pulse = assertNotNull(client.lastPulse.value)
         assertTrue(pulse.manaNext)
     }
+
+    @Test
+    fun gemStoneOpensTheTimersWindowOnceAtLogin() {
+        val login = arrayOf("<mode id=\"GAME\"/>", "<settingsInfo client=\"1.0.1.28\" major=\"21\" crc='1' instance='GS4'/>")
+        // No pulse here: one would open the window by itself
+        val events = mutableListOf<ClientEvent>()
+        run(*login, events = events)
+        assertEquals(listOf("warlocktimers"), opened(events))
+
+        val pulsing = mutableListOf<ClientEvent>()
+        run(*login, "<pulse mana=\"0\"/>", "<pulse mana=\"1\"/>", events = pulsing)
+        assertEquals(listOf("warlocktimers"), opened(pulsing))
+
+        val info =
+            synchronized(events) { events.filterIsInstance<ClientWindowInfoEvent>().map { it.info } }
+                .single { it.name == "warlocktimers" }
+        assertEquals("Timers", info.title)
+        assertEquals(WindowType.PANEL, info.windowType)
+        assertEquals(WindowLocation.RIGHT, info.location)
+    }
+
+    @Test
+    fun anotherGameOpensTheTimersWindowOnlyWhenItPulses() {
+        val login = arrayOf("<mode id=\"GAME\"/>", "<settingsInfo client=\"1.0.1.28\" major=\"21\" crc='1' instance='DR'/>")
+        val quiet = mutableListOf<ClientEvent>()
+        run(*login, events = quiet)
+        assertEquals(emptyList(), opened(quiet))
+        // Described all the same: a saved layout may restore it before any pulse
+        assertEquals(
+            WindowType.PANEL,
+            synchronized(quiet) { quiet.filterIsInstance<ClientWindowInfoEvent>().map { it.info } }
+                .single { it.name == "warlocktimers" }
+                .windowType,
+        )
+
+        val pulsing = mutableListOf<ClientEvent>()
+        run(*login, "<pulse mana=\"0\"/>", events = pulsing)
+        assertEquals(listOf("warlocktimers"), opened(pulsing))
+    }
+
+    private fun opened(events: MutableList<ClientEvent>): List<String> =
+        synchronized(events) { events.filterIsInstance<ClientOpenWindowEvent>().map { it.name } }
 
     @Test
     fun objectivesAreGatheredBatchByBatch() {

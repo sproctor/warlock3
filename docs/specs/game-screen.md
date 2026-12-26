@@ -124,6 +124,16 @@ It has two parts:
 - **Panel window**: a structured panel of UI objects (progress bars and similar) rather than free
   text. Used for game-provided custom panels. Rendered with the window's background color.
 
+**The Timers window** is a panel of Warlock's own, titled "Timers", docked on the right until the user
+moves it. It opens at a GemStone login, or in any other Simutronics game at its first `<pulse>` (the
+regeneration pulse), and once closed stays closed like any other window. The window list has it from the
+start in every Simutronics game, so a saved layout can restore it before any pulse. It has a row for each pool
+that pulses, **Mana Pulse** and **Vitals Pulse** (spirit and stamina), laid out like the game's Buffs
+panel: the time left, then a bar that drains as it runs down. The pools take turns. The next one counts
+down to the soonest its pulse can come (46 seconds after the last by default) and then reads "Ready"
+until a pulse comes, however late. The other counts down twice that and then reads "Waiting", since the
+pulse before its own has been missed. Both read "Waiting" before the first pulse and after a disconnect.
+
 ### 4.3 Text stream window behavior
 
 This is where most reading happens, so its behaviors matter:

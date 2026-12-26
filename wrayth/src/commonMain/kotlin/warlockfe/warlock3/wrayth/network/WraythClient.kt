@@ -14,6 +14,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -130,15 +133,19 @@ import warlockfe.warlock3.wrayth.protocol.WraythUpdateVerbsEvent
 import warlockfe.warlock3.wrayth.util.CmdDefinition
 import warlockfe.warlock3.wrayth.util.CommandListStore
 import warlockfe.warlock3.wrayth.util.ObjectiveBuilder
+import warlockfe.warlock3.wrayth.util.TIMERS_WINDOW
 import warlockfe.warlock3.wrayth.util.WraythCmd
 import warlockfe.warlock3.wrayth.util.WraythStreamWindow
 import warlockfe.warlock3.wrayth.util.applyObjectives
+import warlockfe.warlock3.wrayth.util.pulseTimerObjects
 import warlockfe.warlock3.wrayth.util.resolve
 import kotlin.math.max
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TimeSource
 
 private val baseUri = Uri.parse("https://www.play.net/")
 
@@ -215,6 +222,8 @@ class WraythClient(
 
     private val _lastPulse = MutableStateFlow<PulseInfo?>(null)
     override val lastPulse = _lastPulse.asStateFlow()
+
+    private var timersWindowOpened = false
 
     private val _objectives = MutableStateFlow<List<Objective>>(emptyList())
     override val objectives = _objectives.asStateFlow()
@@ -344,6 +353,8 @@ class WraythClient(
                 applyStyling = false,
             ),
         ).forEach { addWindow(it) }
+        announceTimersWindow()
+        scope.launch { keepTimersCurrent() }
         scope.launch {
             socket.write(key + "\n")
             logger.d { "Sent key" }
@@ -551,6 +562,11 @@ class WraythClient(
 
             is WraythSettingsInfoEvent -> {
                 gameCode = event.instance
+                // The game with a pulse to time. The window is there from the start, so it is in
+                // place before the first pulse comes, up to a minute or so in.
+                if (event.instance?.startsWith("GS") == true) {
+                    openTimersWindow()
+                }
 
                 // We don't actually handle server settings
 
@@ -694,6 +710,7 @@ class WraythClient(
                         minSeconds = event.minSeconds,
                         maxSeconds = event.maxSeconds,
                     )
+                openTimersWindow()
             }
 
             is WraythCreatureStatusEvent -> {
@@ -1257,6 +1274,54 @@ class WraythClient(
         notifyListeners(
             ClientWindowInfoEvent(info),
         )
+    }
+
+    /**
+     * Describes the client's own Timers window without opening it, so that one the character's saved
+     * layout restores has its title and contents before any pulse.
+     */
+    private suspend fun announceTimersWindow() {
+        // Placed and sized as the game's own timer panels (Buffs, Cooldowns) are.
+        val info =
+            WindowInfo(
+                name = TIMERS_WINDOW,
+                title = "Timers",
+                subtitle = null,
+                windowType = WindowType.PANEL,
+                showTimestamps = false,
+                backgroundImage = null,
+                location = WindowLocation.RIGHT,
+                requestedHeight = 150,
+            )
+        _windowInfo.update { it + info }
+        notifyListeners(ClientWindowInfoEvent(info))
+    }
+
+    /** Opens the Timers window, the first time it is asked to. */
+    private suspend fun openTimersWindow() {
+        if (timersWindowOpened) return
+        timersWindowOpened = true
+        notifyListeners(ClientOpenWindowEvent(name = TIMERS_WINDOW))
+    }
+
+    /** Counts the Timers window's rows down, on the last pulse's own second boundaries. */
+    private suspend fun keepTimersCurrent() {
+        val panel = windowRegistry.getOrCreatePanel(TIMERS_WINDOW)
+        combine(_lastPulse, _disconnected) { pulse, disconnected -> pulse.takeUnless { disconnected } }
+            .collectLatest { pulse ->
+                // Timed from here rather than from the pulse's own time: that is on the game's
+                // clock, which getCurrentTime() corrects as prompts come in, and a correction would
+                // move the countdown.
+                val received = TimeSource.Monotonic.markNow()
+                do {
+                    val sincePulse = received.elapsedNow()
+                    pulseTimerObjects(pulse, sincePulse).forEach { panel.setObject(it) }
+                    panel.updateState()
+                    if (pulse == null) break
+                    delay((1000L - sincePulse.inWholeMilliseconds.mod(1000L)).milliseconds)
+                    // Past two pulses' time neither row changes any more.
+                } while (sincePulse <= (pulse.minSeconds * 2).seconds)
+            }
     }
 
     override fun getComponents(): Map<String, StyledString> = components
