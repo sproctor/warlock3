@@ -59,7 +59,6 @@ fun MacrosView(
             macros.forEach { macro ->
                 ListItem(
                     modifier = Modifier.bleedIntoPageMargin(),
-                    headlineContent = { Text(macro.keyCombo.toDisplayString()) },
                     supportingContent = { Text(macro.action) },
                     trailingContent = {
                         Row {
@@ -82,7 +81,9 @@ fun MacrosView(
                             }
                         }
                     },
-                )
+                ) {
+                    Text(macro.keyCombo.toDisplayString())
+                }
             }
         }
         Row(

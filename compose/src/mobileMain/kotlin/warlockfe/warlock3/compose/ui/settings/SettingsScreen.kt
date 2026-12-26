@@ -1,6 +1,5 @@
 package warlockfe.warlock3.compose.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -85,8 +84,7 @@ fun SettingsScreen(
                             }
                             SettingsPage.entries.filter { it.group == group }.forEach { entry ->
                                 ListItem(
-                                    modifier = Modifier.clickable { page = entry },
-                                    headlineContent = { Text(entry.title) },
+                                    onClick = { page = entry },
                                     leadingContent = {
                                         Icon(
                                             painter = painterResource(entry.icon),
@@ -99,7 +97,9 @@ fun SettingsScreen(
                                             contentDescription = null,
                                         )
                                     },
-                                )
+                                ) {
+                                    Text(entry.title)
+                                }
                             }
                         }
                     }

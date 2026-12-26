@@ -64,9 +64,6 @@ fun AlterationsView(
             alterations.forEach { alteration ->
                 ListItem(
                     modifier = Modifier.bleedIntoPageMargin(),
-                    headlineContent = {
-                        Text(text = alteration.pattern)
-                    },
                     trailingContent = {
                         Row {
                             IconButton(
@@ -88,7 +85,9 @@ fun AlterationsView(
                             }
                         }
                     },
-                )
+                ) {
+                    Text(text = alteration.pattern)
+                }
             }
         }
         Row(
