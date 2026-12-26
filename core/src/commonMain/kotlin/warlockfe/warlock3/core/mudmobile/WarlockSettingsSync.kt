@@ -13,6 +13,7 @@ import kotlinx.io.files.Path
 import kotlinx.io.readByteArray
 import kotlinx.io.writeString
 import kotlinx.serialization.Serializable
+import warlockfe.warlock3.core.util.runCatchingCancellable
 import warlockfe.warlock3.core.util.sha256Hex
 
 /**
@@ -71,11 +72,16 @@ class WarlockSettingsSync(
         mutex.withLock {
             val token = tokenProvider() ?: return
             _state.value = _state.value.copy(status = SyncStatus.Syncing, message = null)
-            runCatching { reconcile(token) }
-                .onFailure { e ->
-                    logger.e(e) { "settings sync failed" }
-                    _state.value = _state.value.copy(status = SyncStatus.Idle, message = "Sync failed: ${e.message}")
-                }
+            try {
+                runCatchingCancellable { reconcile(token) }
+                    .onFailure { e ->
+                        logger.e(e) { "settings sync failed" }
+                        _state.value = _state.value.copy(message = "Sync failed: ${e.message}")
+                    }
+            } finally {
+                // However it ended, cancellation included: the state outlives whoever asked.
+                _state.value = _state.value.copy(status = SyncStatus.Idle)
+            }
         }
     }
 
@@ -88,7 +94,7 @@ class WarlockSettingsSync(
             val token = tokenProvider() ?: return
             val conflict = _state.value.conflicts.firstOrNull { it.path == path } ?: return
             val base = readBaseHashes().toMutableMap()
-            runCatching {
+            runCatchingCancellable {
                 when (resolution) {
                     ConflictResolution.KEEP_LOCAL -> {
                         if (conflict.localContent != null) {

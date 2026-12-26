@@ -116,6 +116,22 @@ class DatabaseSnapshotTest {
     }
 
     @Test
+    fun copySnapshot_refusesToSeedBesideASidecarItCannotRemove() {
+        write(Path(dir, "warlock-v10.db"), "main")
+        // A non-empty directory is something delete() refuses on every platform and as any user.
+        val stuckWal = Path(dir, "warlock-v17.db-wal")
+        fs.createDirectories(stuckWal)
+        write(Path(stuckWal, "child"), "x")
+
+        assertFails { copySnapshot(Path(dir, "warlock-v10.db"), Path(dir, "warlock-v17.db"), fs) }
+
+        // SQLite would replay the stale WAL over the copy, so there must be no copy.
+        assertFalse(fs.exists(Path(dir, "warlock-v17.db")))
+        assertFalse(fs.exists(Path(dir, "warlock-v17.db.tmp")))
+        assertEquals("main", read(Path(dir, "warlock-v10.db")))
+    }
+
+    @Test
     fun copySnapshot_skipsAbsentSidecarsAndPreservesExistingTarget() {
         write(Path(dir, "warlock-v10.db"), "fresh")
         copySnapshot(Path(dir, "warlock-v10.db"), Path(dir, "warlock-v17.db"), fs)

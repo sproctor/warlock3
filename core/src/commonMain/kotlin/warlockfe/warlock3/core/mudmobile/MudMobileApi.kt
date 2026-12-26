@@ -15,6 +15,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import kotlinx.serialization.json.Json
+import warlockfe.warlock3.core.util.runCatchingCancellable
 
 /**
  * Thin client for the MUD Mobile REST API. Every request authenticates with the user's device
@@ -299,7 +300,7 @@ class MudMobileApi(
 
                 409 -> {
                     val body =
-                        runCatching { json.decodeFromString<WarlockFileConflictBody>(response.bodyAsText()) }.getOrNull()
+                        runCatchingCancellable { json.decodeFromString<WarlockFileConflictBody>(response.bodyAsText()) }.getOrNull()
                     WriteWarlockFileResult.Conflict(body?.currentHash, body?.modified)
                 }
 
@@ -323,17 +324,17 @@ class MudMobileApi(
         }
 
     /**
-     * Run an API call, mapping any thrown exception to a network-error result of type [T]. Inline so
+     * Run an API call, mapping any failure to a network-error result of type [T]. Inline so
      * the suspending [block] runs in the caller's coroutine. [logAtError] picks the log level (the
      * informational best-effort calls log at debug).
      */
-    private inline fun <T> request(
+    private suspend inline fun <T> request(
         logLabel: String,
         logAtError: Boolean = true,
         networkError: (message: String) -> T,
         block: () -> T,
     ): T =
-        runCatching { block() }.getOrElse { e ->
+        runCatchingCancellable { block() }.getOrElse { e ->
             if (logAtError) {
                 logger.e(e) { "$logLabel failed" }
             } else {
@@ -349,7 +350,7 @@ class MudMobileApi(
     private fun HttpResponse.isSuccessOrGone(): Boolean = status.value in 200..299 || status.value == 404
 
     private suspend fun parseError(response: HttpResponse): MudMobileErrorBody? =
-        runCatching { json.decodeFromString<MudMobileErrorBody>(response.bodyAsText()) }.getOrNull()
+        runCatchingCancellable { json.decodeFromString<MudMobileErrorBody>(response.bodyAsText()) }.getOrNull()
 
     private suspend fun errorMessage(response: HttpResponse): String {
         val code = parseError(response)?.error

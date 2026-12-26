@@ -1,5 +1,6 @@
 package warlockfe.warlock3.core.prefs.config
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -44,6 +45,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -166,23 +168,148 @@ class ConfigMigrationTest {
             )
         }
 
+    private val tholan = CharacterEntity("gs4:tholan", "gs4", "Tholan")
+    private val other = CharacterEntity("gs4:other", "gs4", "Other")
+
+    private suspend fun stores() =
+        CharacterConfigStore(configDir, fs).also { it.load() } to ClientConfigStore(configDir, fs).also { it.load() }
+
+    private fun variable(
+        character: CharacterEntity,
+        value: String,
+    ) = character.id to listOf(VariableEntity(character.id, "health", value))
+
+    @Test
+    fun aFailedMigrationIsRetried_evenOnceClientTomlExists() =
+        runBlocking {
+            val (store, clientStore) = stores()
+            assertFailsWith<IllegalStateException> {
+                buildMigration(
+                    store = store,
+                    clientStore = clientStore,
+                    characters = listOf(tholan),
+                    variables = mapOf(variable(tholan, "100")),
+                    characterFailure = IllegalStateException("disk I/O error"),
+                ).migrateIfNeeded()
+            }
+            // What seeding the default macros does right after the migration, on every launch.
+            clientStore.mutateClient { it.copy(macroDefaultsVersion = 1) }
+
+            val retry =
+                buildMigration(
+                    store = store,
+                    clientStore = clientStore,
+                    characters = listOf(tholan),
+                    variables = mapOf(variable(tholan, "100")),
+                )
+            retry.migrateIfNeeded()
+            assertEquals("100", store.current(tholan.id).variables["health"])
+
+            // Having succeeded it is done: what the user deletes from here on stays deleted.
+            store.mutate(tholan.id) { it.copy(variables = emptyMap()) }
+            retry.migrateIfNeeded()
+            assertTrue(store.current(tholan.id).variables.isEmpty())
+        }
+
+    @Test
+    fun aCharacterThatCannotBeRead_leavesTheOthersUnwritten() =
+        runBlocking {
+            val (store, clientStore) = stores()
+
+            // Written now, they would be written again by every retry, over whatever changed since.
+            assertFailsWith<IllegalStateException> {
+                buildMigration(
+                    store = store,
+                    clientStore = clientStore,
+                    characters = listOf(tholan, other),
+                    variables = mapOf(variable(tholan, "100")),
+                    unreadableVariables = other.id,
+                ).migrateIfNeeded()
+            }
+
+            assertTrue(store.current(tholan.id).variables.isEmpty())
+        }
+
+    @Test
+    fun aRetryKeepsWhatChangedSinceTheFailure() =
+        runBlocking {
+            val (store, clientStore) = stores()
+            val legacyAlias = AliasEntity(Uuid.random(), tholan.id, "k", "kill")
+
+            fun migration(failure: Throwable? = null) =
+                buildMigration(
+                    store = store,
+                    clientStore = clientStore,
+                    characters = listOf(tholan),
+                    variables = mapOf(variable(tholan, "100")),
+                    aliases = mapOf(tholan.id to listOf(legacyAlias)),
+                    clientSettings =
+                        listOf(
+                            ClientSettingEntity("theme", "DARK"),
+                            ClientSettingEntity("markLinks", "true"),
+                            ClientSettingEntity("scrollback", "500"),
+                        ),
+                    characterFailure = failure,
+                )
+            // Entries written by hand carry no id, which must not make them one entry.
+            val handWritten = listOf(AliasConfig(pattern = "l", replacement = "look"), AliasConfig(pattern = "n", replacement = "north"))
+            assertFailsWith<IllegalStateException> { migration(IllegalStateException("disk I/O error")).migrateIfNeeded() }
+            store.mutate(tholan.id) {
+                it.copy(variables = mapOf("health" to "50"), aliases = handWritten)
+            }
+            clientStore.mutateClient { it.copy(theme = "LIGHT", markLinks = false) }
+
+            migration().migrateIfNeeded()
+
+            val config = store.current(tholan.id)
+            assertEquals("50", config.variables["health"])
+            assertEquals(setOf("k", "l", "n"), config.aliases.map { it.pattern }.toSet())
+            assertEquals("LIGHT", clientStore.currentClient().theme)
+            assertEquals(false, clientStore.currentClient().markLinks)
+            assertEquals(500, clientStore.currentClient().scrollback)
+        }
+
+    @Test
+    fun aCancelledMigrationIsCancelled_andRetried() =
+        runBlocking {
+            val (store, clientStore) = stores()
+            assertFailsWith<CancellationException> {
+                buildMigration(
+                    store = store,
+                    clientStore = clientStore,
+                    characters = listOf(tholan),
+                    characterFailure = CancellationException("caller went away"),
+                ).migrateIfNeeded()
+            }
+
+            buildMigration(
+                store = store,
+                clientStore = clientStore,
+                characters = listOf(tholan),
+                variables = mapOf(variable(tholan, "100")),
+            ).migrateIfNeeded()
+            assertEquals("100", store.current(tholan.id).variables["health"])
+        }
+
     private fun buildMigration(
         store: CharacterConfigStore,
         clientStore: ClientConfigStore,
         characters: List<CharacterEntity>,
-        highlights: Map<String, List<PopulatedHighlight>>,
-        variables: Map<String, List<VariableEntity>>,
-        aliases: Map<String, List<AliasEntity>>,
-        clientSettings: List<ClientSettingEntity>,
+        highlights: Map<String, List<PopulatedHighlight>> = emptyMap(),
+        variables: Map<String, List<VariableEntity>> = emptyMap(),
+        aliases: Map<String, List<AliasEntity>> = emptyMap(),
+        clientSettings: List<ClientSettingEntity> = emptyList(),
+        characterFailure: Throwable? = null,
+        unreadableVariables: String? = null,
     ): ConfigMigration {
         val macroDao = FakeMacroDao()
         return ConfigMigration(
             store = store,
             clientConfigStore = clientStore,
-            characterDao = FakeCharacterDao(characters),
+            characterDao = FakeCharacterDao(characters, characterFailure),
             highlightDao = FakeHighlightDao(highlights),
             nameDao = FakeNameDao(emptyMap()),
-            variableDao = FakeVariableDao(variables),
+            variableDao = FakeVariableDao(variables, unreadableVariables),
             aliasDao = FakeAliasDao(aliases),
             alterationDao = FakeAlterationDao(),
             presetStyleDao = FakePresetStyleDao(),
@@ -200,8 +327,9 @@ class ConfigMigrationTest {
 
 private class FakeCharacterDao(
     private val all: List<CharacterEntity>,
+    private val failure: Throwable? = null,
 ) : CharacterDao {
-    override suspend fun getAll(): List<CharacterEntity> = all
+    override suspend fun getAll(): List<CharacterEntity> = failure?.let { throw it } ?: all
 
     override suspend fun getById(id: String): CharacterEntity? = all.firstOrNull { it.id == id }
 
@@ -260,8 +388,12 @@ private class FakeNameDao(
 
 private class FakeVariableDao(
     private val byCharacter: Map<String, List<VariableEntity>>,
+    private val unreadable: String? = null,
 ) : VariableDao {
-    override suspend fun getAllByCharacter(characterId: String): List<VariableEntity> = byCharacter[characterId] ?: emptyList()
+    override suspend fun getAllByCharacter(characterId: String): List<VariableEntity> {
+        check(characterId != unreadable) { "malformed row for $characterId" }
+        return byCharacter[characterId] ?: emptyList()
+    }
 
     override fun observeByCharacter(characterId: String): Flow<List<VariableEntity>> = error("unused")
 
