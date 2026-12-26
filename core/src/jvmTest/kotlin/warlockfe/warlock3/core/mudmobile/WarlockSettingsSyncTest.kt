@@ -1,5 +1,9 @@
 package warlockfe.warlock3.core.mudmobile
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
@@ -165,6 +169,42 @@ class WarlockSettingsSyncTest {
             assertEquals("bar", store.current("gs4:tholan").variables["foo"])
         }
 
+    @Test
+    fun `cancelling a sync is not reported as a failure`() =
+        runBlocking {
+            val reached = api.hangOnNextCall()
+            val job = launch { sync.sync() }
+            reached.await()
+            assertEquals(SyncStatus.Syncing, sync.state.value.status)
+
+            job.cancelAndJoin()
+
+            // Nor may it leave the shared state claiming a sync is still running.
+            assertEquals(SyncStatus.Idle, sync.state.value.status)
+            assertNull(sync.state.value.message)
+        }
+
+    @Test
+    fun `cancelling a resolution keeps the conflict`() =
+        runBlocking {
+            writeLocal(highlightsPath, "base\n")
+            sync.sync()
+            writeLocal(highlightsPath, "local-edit\n")
+            api.put(highlightsPath, "remote-edit\n")
+            sync.sync()
+
+            val reached = api.hangOnNextCall()
+            val job = launch { sync.resolveConflict(highlightsPath, ConflictResolution.KEEP_LOCAL) }
+            reached.await()
+            job.cancelAndJoin()
+
+            assertEquals(
+                listOf(highlightsPath),
+                sync.state.value.conflicts
+                    .map { it.path },
+            )
+        }
+
     private fun writeLocal(
         rel: String,
         content: String,
@@ -192,6 +232,17 @@ private class FakeFilesApi : WarlockFilesApi {
 
     val files = mutableMapOf<String, Stored>()
     var writeCount = 0
+    private var hang: CompletableDeferred<Unit>? = null
+
+    /** The next list or write call never returns; the result completes once that call is reached. */
+    fun hangOnNextCall(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { hang = it }
+
+    private suspend fun maybeHang() {
+        val reached = hang ?: return
+        hang = null
+        reached.complete(Unit)
+        awaitCancellation()
+    }
 
     fun put(
         path: String,
@@ -200,8 +251,10 @@ private class FakeFilesApi : WarlockFilesApi {
         files[path] = Stored(content, sha256Hex(content))
     }
 
-    override suspend fun listWarlockFiles(token: String): ListWarlockFilesResult =
-        ListWarlockFilesResult.Success(files.map { WarlockFileMeta(path = it.key, hash = it.value.hash) })
+    override suspend fun listWarlockFiles(token: String): ListWarlockFilesResult {
+        maybeHang()
+        return ListWarlockFilesResult.Success(files.map { WarlockFileMeta(path = it.key, hash = it.value.hash) })
+    }
 
     override suspend fun readWarlockFile(
         token: String,
@@ -218,6 +271,7 @@ private class FakeFilesApi : WarlockFilesApi {
         baseHash: String?,
         overwrite: Boolean,
     ): WriteWarlockFileResult {
+        maybeHang()
         val current = files[path]
         if (!overwrite) {
             // create-only when baseHash is null; otherwise CAS against the current hash.

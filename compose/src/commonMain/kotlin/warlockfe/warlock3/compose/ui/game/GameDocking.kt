@@ -71,6 +71,7 @@ import warlockfe.warlock3.compose.ui.window.WindowUiState
 import warlockfe.warlock3.compose.ui.window.WindowView
 import warlockfe.warlock3.compose.util.LocalBaseStyle
 import warlockfe.warlock3.core.text.toStyleDefinition
+import warlockfe.warlock3.core.util.runCatchingCancellable
 import warlockfe.warlock3.core.window.WindowLocation
 import kotlin.time.Duration.Companion.seconds
 
@@ -368,10 +369,10 @@ fun rememberGameDockState(
                 if (withTimeoutOrNull(CHARACTER_WAIT) { viewModel.awaitWindowsRestored() } == null) {
                     Logger.w { "Window restore still running after $CHARACTER_WAIT; docking against it" }
                 }
-                val saved = runCatching { viewModel.loadDockLayout() }.getOrNull()
+                val saved = runCatchingCancellable { viewModel.loadDockLayout() }.getOrNull()
                 // Before the restore, so the reconcile inside it can already put a window the
                 // character closed in an earlier session back where they left it.
-                spots.restore(runCatching { viewModel.loadDockSpots() }.getOrNull())
+                spots.restore(runCatchingCancellable { viewModel.loadDockSpots() }.getOrNull())
                 applyRestoredLayout(state, saved, liveOpenWindows(), ::registerWindow, spots)
                 restoreFinished.complete(Unit)
                 snapshotFlow { state.layout }

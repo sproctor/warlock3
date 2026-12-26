@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import warlockfe.warlock3.core.util.bestEffort
 import java.nio.file.ClosedWatchServiceException
 import java.nio.file.FileSystems
 import java.nio.file.Files
@@ -22,6 +23,7 @@ internal actual fun watchConfigChanges(rootDir: String): Flow<String> =
         // Paths.get, not Path.of: the latter is Java 11 and only reached Android in API 34.
         val root = Paths.get(rootDir)
         runCatching { Files.createDirectories(root) }
+            .onFailure { Logger.w(it) { "Could not create $root; changes to it will not be noticed" } }
         val watchService = FileSystems.getDefault().newWatchService()
         val keys = HashMap<WatchKey, Path>()
 
@@ -32,7 +34,7 @@ internal actual fun watchConfigChanges(rootDir: String): Flow<String> =
                 if (Files.isDirectory(dir)) {
                     keys[dir.register(watchService, ENTRY_CREATE, ENTRY_MODIFY)] = dir
                 }
-            }
+            }.onFailure { Logger.w(it) { "Could not watch $dir; changes to it will not be noticed" } }
         }
 
         fun registerTree(start: Path) {
@@ -41,7 +43,7 @@ internal actual fun watchConfigChanges(rootDir: String): Flow<String> =
                 Files.walk(start).use { stream ->
                     stream.filter { Files.isDirectory(it) }.forEach { register(it) }
                 }
-            }
+            }.onFailure { Logger.w(it) { "Could not watch everything under $start" } }
         }
 
         registerTree(root)
@@ -78,6 +80,6 @@ internal actual fun watchConfigChanges(rootDir: String): Flow<String> =
 
         awaitClose {
             job.cancel()
-            runCatching { watchService.close() }
+            bestEffort("close the config watcher") { watchService.close() }
         }
     }
