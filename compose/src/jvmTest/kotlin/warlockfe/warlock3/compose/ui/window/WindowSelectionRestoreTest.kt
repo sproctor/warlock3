@@ -12,10 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
-import warlockfe.warlock3.compose.util.HighlightIndex
 import warlockfe.warlock3.core.text.StyleDefinition
-import warlockfe.warlock3.core.util.SoundPlayer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -45,7 +42,7 @@ class WindowSelectionRestoreTest {
                     name = "main",
                     windowInfo = mutableStateOf(null),
                     style = StyleDefinition(),
-                    data = StreamWindowData(stream(scope)),
+                    data = StreamWindowData(testTextStream(scope)),
                 )
             scene.setContent {
                 CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
@@ -81,28 +78,6 @@ class WindowSelectionRestoreTest {
             scope.cancel()
         }
     }
-
-    private fun stream(scope: CoroutineScope) =
-        ComposeTextStream(
-            id = "main",
-            maxLines = 100,
-            markLinks = false,
-            showImages = false,
-            showTimestamps = false,
-            suppressPrompts = false,
-            highlights = MutableStateFlow(HighlightIndex(emptyList())),
-            names = MutableStateFlow(emptyList()),
-            ignores = MutableStateFlow(emptyList()),
-            alterations = MutableStateFlow(emptyList()),
-            presets = MutableStateFlow(emptyMap()),
-            monoFont = MutableStateFlow(null),
-            soundPlayer =
-                object : SoundPlayer {
-                    override suspend fun playSound(filename: String): String? = null
-                },
-            workQueue = StreamWorkQueue(scope),
-            scope = scope,
-        )
 
     /**
      * Records what composition offers to save. A `SelectionState` goes in as the eight-entry list

@@ -22,6 +22,7 @@ class StreamWindowHandler : BaseElementListener() {
                 timestamp = element.attributes["timestamp"].equals("on", ignoreCase = true),
                 // The saved layout wins over this; it only seeds where the window first docks.
                 location = element.attributes["location"],
+                scrollsManually = element.attributes["scroll"] == "manual",
             ),
         )
     }

@@ -1,6 +1,8 @@
 package warlockfe.warlock3.compose.ui.window
 
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.LazyLayoutScrollScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.staticCompositionLocalOf
 import warlockfe.warlock3.core.macro.ScrollEvent
@@ -63,8 +65,21 @@ internal suspend fun LazyListState.applyScrollEvent(event: ScrollEvent) {
         ScrollEvent.PAGE_DOWN -> scrollBy(viewportHeight)
         ScrollEvent.LINE_UP -> scrollBy(-LINE_SCROLL_PX)
         ScrollEvent.LINE_DOWN -> scrollBy(LINE_SCROLL_PX)
-        ScrollEvent.BUFFER_BOTTOM -> if (lastIndex >= 0) scrollToItem(lastIndex)
-        ScrollEvent.BUFFER_TOP -> if (lastIndex >= 0) scrollToItem(0)
+        ScrollEvent.BUFFER_BOTTOM -> if (lastIndex >= 0) jumpTo(lastIndex)
+        ScrollEvent.BUFFER_TOP -> if (lastIndex >= 0) jumpTo(0)
+    }
+}
+
+private suspend fun LazyListState.jumpTo(index: Int) {
+    // Above the user's own scrolls: a wheel turn runs on for a while after the last notch, and
+    // Compose drops an ordinary jump made in that time rather than let it interrupt.
+    scroll(MutatePriority.PreventUserInput) {
+        with(LazyLayoutScrollScope(this@jumpTo, this)) {
+            snapToItem(index)
+            // A jump is not a scroll to Compose: clear the direction a scroll back left behind, or
+            // [FollowTheBottom] would take the next line's arrival as the user scrolling back again.
+            scrollBy(0f)
+        }
     }
 }
 

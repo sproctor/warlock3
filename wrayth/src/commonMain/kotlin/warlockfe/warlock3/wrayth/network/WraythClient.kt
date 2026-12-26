@@ -1268,6 +1268,7 @@ class WraythClient(
                     backgroundImage = existing?.backgroundImage,
                     nameFilterOption = window.nameFilterOption,
                     location = WindowLocation.fromProtocol(window.location),
+                    followsNewText = !window.scrollsManually,
                 )
             windowInfo.replaceOrAdd(info) { it.name == window.name }
         }

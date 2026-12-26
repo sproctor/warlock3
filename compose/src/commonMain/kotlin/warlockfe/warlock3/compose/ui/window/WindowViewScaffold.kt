@@ -119,7 +119,6 @@ internal fun WindowViewScaffold(
     modifier: Modifier = Modifier,
 ) {
     val window by uiState.windowInfo
-    val scrollState = rememberLazyListState()
 
     val title = (window?.title ?: uiState.name) + (window?.subtitle ?: "")
     val currentOnSelect by rememberUpdatedState(onSelect)
@@ -143,27 +142,33 @@ internal fun WindowViewScaffold(
 
             when (val data = uiState.data) {
                 is StreamWindowData -> {
-                    WindowViewContent(
-                        modifier =
-                            Modifier.addTextContextMenuOptions(
-                                canHide = canHide,
-                                showSettingsDialog = onOpenWindowSettings,
-                                onClearClick = clearStream,
-                                onCloseClick = onCloseClick,
-                            ),
-                        windowName = uiState.name,
-                        stream = data.stream,
-                        scrollState = scrollState,
-                        style = uiState.style.mergeWith(defaultStyle),
-                        font = uiState.font,
-                        backgroundImage = window?.backgroundImage,
-                        openWindows = openWindows,
-                        menuData = menuData,
-                        onActionClick = onActionClick,
-                        defaultFontSize = defaultFontSize,
-                        listContainer = listContainer,
-                        actionContextMenu = actionContextMenu,
-                    )
+                    // The phone runs every tab through this one call site. Keyed, each window has its
+                    // own scroll position, following and selection; shared, those would carry into
+                    // the next tab, and point at rows that are already gone.
+                    key(uiState.name) {
+                        WindowViewContent(
+                            modifier =
+                                Modifier.addTextContextMenuOptions(
+                                    canHide = canHide,
+                                    showSettingsDialog = onOpenWindowSettings,
+                                    onClearClick = clearStream,
+                                    onCloseClick = onCloseClick,
+                                ),
+                            windowName = uiState.name,
+                            stream = data.stream,
+                            scrollState = rememberLazyListState(),
+                            style = uiState.style.mergeWith(defaultStyle),
+                            font = uiState.font,
+                            backgroundImage = window?.backgroundImage,
+                            followsNewText = window?.followsNewText ?: true,
+                            openWindows = openWindows,
+                            menuData = menuData,
+                            onActionClick = onActionClick,
+                            defaultFontSize = defaultFontSize,
+                            listContainer = listContainer,
+                            actionContextMenu = actionContextMenu,
+                        )
+                    }
                 }
 
                 is PanelWindowData -> {
@@ -207,6 +212,7 @@ private fun WindowViewContent(
     style: StyleDefinition,
     font: FontConfig?,
     backgroundImage: ClientBackgroundImage?,
+    followsNewText: Boolean,
     openWindows: List<String>,
     menuData: WarlockMenuData?,
     onActionClick: (WarlockAction) -> Int?,
@@ -248,6 +254,8 @@ private fun WindowViewContent(
     val findUiState by findController.state.collectAsState()
     val activeFind = findUiState?.takeIf { it.windowName == windowName }
 
+    val follower = rememberBottomFollower()
+
     var clickOffset by remember { mutableStateOf<Offset?>(null) }
     var openMenuId by remember { mutableStateOf<Int?>(null) }
 
@@ -263,9 +271,7 @@ private fun WindowViewContent(
     }
 
     Box(modifier.fillMaxSize()) {
-        // Keyed because the phone runs every tab through this one call site: a shared state would
-        // carry a selection into the next window, anchored in rows that are already gone.
-        val state = key(windowName) { rememberWindowSelectionState() }
+        val state = rememberWindowSelectionState()
         // Keeps the rows a selection may be anchored in composed while it lives, and drops the
         // selection when one of them goes anyway; see [SelectionRowPins] for why Compose's own
         // pinning is not enough. The indices line up because this lambda is replaced on every
@@ -296,9 +302,9 @@ private fun WindowViewContent(
         // So the scroll macros can reach this window while it is composed; see [WindowScrollController].
         val scrollController = LocalWindowScrollController.current
         val scrollScope = rememberCoroutineScope()
-        DisposableEffect(scrollController, windowName, scrollState) {
+        DisposableEffect(scrollController, windowName, scrollState, follower) {
             val handler: (ScrollEvent) -> Unit = { event ->
-                scrollScope.launch { scrollState.applyScrollEvent(event) }
+                scrollScope.launch { follower.scroll(scrollState, event) }
             }
             scrollController.register(windowName, handler)
             onDispose { scrollController.unregister(windowName, handler) }
@@ -492,6 +498,15 @@ private fun WindowViewContent(
                 }
             }
         }
+        // Not on a window the game marks scroll='manual' (bounties, spells): it reads from the top and
+        // has no newest line to go to.
+        if (followsNewText && !follower.isFollowing && scrollState.canScrollForward) {
+            JumpToNewestButton(
+                onClick = { scrollScope.launch { follower.scroll(scrollState, ScrollEvent.BUFFER_BOTTOM) } },
+                // Clear of the scrollbar, which runs down the right edge.
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 12.dp),
+            )
+        }
         if (activeFind != null) {
             FindOverlay(
                 state = activeFind,
@@ -509,8 +524,8 @@ private fun WindowViewContent(
         actionContextMenu(clickOffset, menuData) { openMenuId = null }
     }
 
-    // Jump the current find match into view. While find is active, suppress the sticky auto-scroll
-    // below so newly-arriving lines don't yank the view away from the match.
+    // Jump the current find match into view. While find is active, hold the view
+    // (see FollowTheBottom below) so newly-arriving lines don't yank the view away from the match.
     LaunchedEffect(activeFind?.currentSerial) {
         val serial = activeFind?.currentSerial
         if (serial != null) {
@@ -521,24 +536,13 @@ private fun WindowViewContent(
         }
     }
 
-    var sticky by remember { mutableStateOf(true) }
-    val lastSerial = lines.lastOrNull()?.serialNumber
-    LaunchedEffect(lastSerial) {
-        if (lastSerial != null && sticky && activeFind == null) {
-            lines.lastIndex.takeIf { it > -1 }?.let { index ->
-                scrollState.scrollToItem(index)
-            }
-        }
-    }
-    LaunchedEffect(scrollState.lastScrolledBackward, scrollState.canScrollForward) {
-        // If the user scrolled back and they can scroll forward, stop being sticky
-        // if the window can't be scrolled forward, be sticky again
-        if (scrollState.lastScrolledBackward && scrollState.canScrollForward) {
-            sticky = false
-        } else if (!scrollState.canScrollForward) {
-            sticky = true
-        }
-    }
+    FollowTheBottom(
+        follower = follower,
+        scrollState = scrollState,
+        lastKey = lines.lastOrNull()?.serialNumber,
+        lastIndex = lines.lastIndex,
+        paused = activeFind != null || !followsNewText,
+    )
 }
 
 @Composable
