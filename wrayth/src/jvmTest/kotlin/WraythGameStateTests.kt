@@ -100,15 +100,16 @@ class WraythGameStateTests {
 
     @Test
     fun gemStoneOpensTheTimersWindowOnceAtLogin() {
+        val login = arrayOf("<mode id=\"GAME\"/>", "<settingsInfo client=\"1.0.1.28\" major=\"21\" crc='1' instance='GS4'/>")
+        // No pulse here: one would open the window by itself
         val events = mutableListOf<ClientEvent>()
-        run(
-            "<mode id=\"GAME\"/>",
-            "<settingsInfo client=\"1.0.1.28\" major=\"21\" crc='1' instance='GS4'/>",
-            "<pulse mana=\"0\"/>",
-            "<pulse mana=\"1\"/>",
-            events = events,
-        )
+        run(*login, events = events)
         assertEquals(listOf("warlocktimers"), opened(events))
+
+        val pulsing = mutableListOf<ClientEvent>()
+        run(*login, "<pulse mana=\"0\"/>", "<pulse mana=\"1\"/>", events = pulsing)
+        assertEquals(listOf("warlocktimers"), opened(pulsing))
+
         val info =
             synchronized(events) { events.filterIsInstance<ClientWindowInfoEvent>().map { it.info } }
                 .single { it.name == "warlocktimers" }

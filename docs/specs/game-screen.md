@@ -129,9 +129,9 @@ moves it. It opens at a GemStone login, or in any other Simutronics game at its 
 regeneration pulse), and once closed stays closed like any other window. It has a row for each pool
 that pulses, **Mana Pulse** and **Vitals Pulse** (spirit and stamina), laid out like the game's Buffs
 panel: the time left, then a bar that drains as it runs down. The pools take turns. The next one counts
-down to the soonest its pulse can come (46 seconds after the last by default) and then reads "Ready";
-the other counts down twice that. Rows read "Waiting" before the first pulse, after a disconnect, and
-when a pulse has been missed.
+down to the soonest its pulse can come (46 seconds after the last by default) and then reads "Ready"
+until a pulse comes, however late. The other counts down twice that and then reads "Waiting", since the
+pulse before its own has been missed. Both read "Waiting" before the first pulse and after a disconnect.
 
 ### 4.3 Text stream window behavior
 
