@@ -2,6 +2,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -268,6 +269,7 @@ internal class ScriptedSocket(
 
     override suspend fun readAvailable(min: Int): String? = readLine()?.let { it + "\n" }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun ready(): Boolean = !incoming.isEmpty
 
     override suspend fun write(text: String) = Unit

@@ -33,7 +33,7 @@ import warlockfe.warlock3.core.util.splitFirstWord
 import warlockfe.warlock3.scripting.util.ScriptLoggingLevel
 import warlockfe.warlock3.scripting.util.scriptSoundFile
 import kotlin.concurrent.atomics.AtomicInt
-import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.concurrent.atomics.plusAssign
 import kotlin.concurrent.atomics.update
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
@@ -239,7 +239,7 @@ class WslContext(
         }
         val result = commandHandler(command)
         if (result == SendCommandType.COMMAND) {
-            typeAhead.incrementAndFetch()
+            typeAhead += 1
         }
         log(ScriptLoggingLevel.VERBOSE, "Sent: $command")
         if (result == SendCommandType.SCRIPT) {
@@ -355,13 +355,11 @@ class WslContext(
                     }
                 }.first { event ->
                     if (event is ClientTextEvent && scriptInstance.status == ScriptStatus.Running) {
-                        matches.firstOrNull { match ->
-                            match.match(event.text, currentFrame)?.let { text ->
-                                log(ScriptLoggingLevel.DEBUG, "matched \"${match.label}\": $text")
-                                goto(match.label)
-                                return@first true
-                            }
-                            false
+                        for (match in matches) {
+                            val text = match.match(event.text, currentFrame) ?: continue
+                            log(ScriptLoggingLevel.DEBUG, "matched \"${match.label}\": $text")
+                            goto(match.label)
+                            return@first true
                         }
                     }
                     false

@@ -32,7 +32,7 @@ fun ByteArray.toNSData(
 
 @OptIn(BetaInteropApi::class)
 actual fun String.encodeWindows1252(): ByteArray {
-    val nsString: NSString = NSString.create(this)!!
+    val nsString: NSString = NSString.create(this)
     // Lossy, because the alternative is not "no conversion" but "no text": dataUsingEncoding returns
     // null for anything windows-1252 cannot represent, and a typed curly quote or emoji would take
     // the whole line with it. Lossy substitutes a '?' per character, which is what the JVM and
