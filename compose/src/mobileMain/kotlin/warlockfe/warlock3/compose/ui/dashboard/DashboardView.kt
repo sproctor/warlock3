@@ -35,7 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +64,7 @@ import warlockfe.warlock3.compose.components.ScrollableLazyColumn
 import warlockfe.warlock3.compose.generated.resources.Res
 import warlockfe.warlock3.compose.generated.resources.add
 import warlockfe.warlock3.compose.generated.resources.more_vert
+import warlockfe.warlock3.compose.shim.WarlockLabeledPasswordField
 import warlockfe.warlock3.core.mudmobile.ConflictResolution
 import warlockfe.warlock3.core.mudmobile.SyncConflict
 import warlockfe.warlock3.core.mudmobile.SyncStatus
@@ -641,7 +641,7 @@ private fun MudMobileAddCharacterDialog(
                         label = { Text("Account") },
                     )
                 }
-                RevealPasswordField(state = passwordState, label = "Password")
+                WarlockLabeledPasswordField(state = passwordState, label = "Password")
                 DropdownSelect(
                     items = MUD_MOBILE_GAME_CODES,
                     selected = gameCode,
@@ -682,7 +682,7 @@ private fun PasswordPromptDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(description)
-                RevealPasswordField(state = passwordState, label = "Password")
+                WarlockLabeledPasswordField(state = passwordState, label = "Password")
             }
         },
         confirmButton = {
@@ -699,37 +699,6 @@ private fun PasswordPromptDialog(
             }
         },
     )
-}
-
-/** A password field with a Show/Hide toggle, matching the design's reveal affordance. */
-@Composable
-private fun RevealPasswordField(
-    state: androidx.compose.foundation.text.input.TextFieldState,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    var revealed by remember { mutableStateOf(false) }
-    val toggle: @Composable () -> Unit = {
-        TextButton(onClick = { revealed = !revealed }) {
-            Text(if (revealed) "Hide" else "Show")
-        }
-    }
-    if (revealed) {
-        TextField(
-            state = state,
-            modifier = modifier,
-            label = { Text(label) },
-            lineLimits = TextFieldLineLimits.SingleLine,
-            trailingIcon = toggle,
-        )
-    } else {
-        SecureTextField(
-            state = state,
-            modifier = modifier,
-            label = { Text(label) },
-            trailingIcon = toggle,
-        )
-    }
 }
 
 @Composable

@@ -13,9 +13,9 @@ import warlockfe.warlock3.compose.MainScreen
 import warlockfe.warlock3.compose.MainScreenViewModels
 import warlockfe.warlock3.compose.desktop.ui.dashboard.DesktopDashboardView
 import warlockfe.warlock3.compose.desktop.ui.game.DesktopGameView
-import warlockfe.warlock3.compose.desktop.ui.sge.DesktopSgeWizard
 import warlockfe.warlock3.compose.model.GameState
 import warlockfe.warlock3.compose.shim.WarlockButton
+import warlockfe.warlock3.compose.ui.sge.SgeWizard
 import warlockfe.warlock3.core.client.GameCharacter
 
 /**
@@ -39,7 +39,7 @@ fun DesktopMainScreen(
             DesktopDashboardView(viewModel = viewModel, connectToSGE = connectToSge)
         },
         wizardContent = { viewModel, onCancel ->
-            DesktopSgeWizard(viewModel = viewModel, onCancel = onCancel)
+            SgeWizard(viewModel = viewModel, onCancel = onCancel)
         },
         gameContent = { viewModel, _ ->
             // Dashboard navigation lives in the desktop title bar (see TitleBarView), so the game
