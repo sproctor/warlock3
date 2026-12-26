@@ -197,6 +197,32 @@ class DefaultMacroMigrationTest {
             assertNull(actions[MacroKeyCombo(Key.C.keyCode, ctrl = true)], "version 4 defaults are not re-added")
         }
 
+    // Version 6 binds the same scroll keys on the keypad, which the desktop reports as keys of their
+    // own when Num Lock is off.
+    @Test
+    fun upgradeFromVersion5_addsTheKeypadScrollKeys() =
+        runBlocking {
+            val characterStore = CharacterConfigStore(configDir, fs).also { it.load() }
+            val clientStore = ClientConfigStore(configDir, fs).also { it.load() }
+            val repo = newMacroRepo(characterStore)
+            val settings = newClientSettings(clientStore)
+
+            settings.putMacroDefaultsVersion(5)
+
+            repo.seedAndMigrateDefaultMacros(settings)
+
+            val actions = repo.observeGlobalMacros().first().associate { it.keyCombo to it.action }
+            assertEquals("{PageUp}", actions[MacroKeyCombo(Key.NumPadPageUp.keyCode)])
+            assertEquals("{PageDown}", actions[MacroKeyCombo(Key.NumPadPageDown.keyCode)])
+            assertEquals("{LineUp}", actions[MacroKeyCombo(Key.NumPadPageUp.keyCode, shift = true)])
+            assertEquals("{LineDown}", actions[MacroKeyCombo(Key.NumPadPageDown.keyCode, shift = true)])
+            assertEquals("{BufferTop}", actions[MacroKeyCombo(Key.NumPadPageUp.keyCode, ctrl = true)])
+            assertEquals("{BufferBottom}", actions[MacroKeyCombo(Key.NumPadPageDown.keyCode, ctrl = true)])
+            assertEquals("{BufferTop}", actions[MacroKeyCombo(Key.NumPadMoveHome.keyCode, ctrl = true)])
+            assertEquals("{BufferBottom}", actions[MacroKeyCombo(Key.NumPadMoveEnd.keyCode, ctrl = true)])
+            assertEquals(8, actions.size, "nothing from version 5 or earlier is re-added")
+        }
+
     @Test
     fun markerAtLatest_deletedNewDefaultNotReadded() =
         runBlocking {

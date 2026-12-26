@@ -27,6 +27,14 @@ private val numPadPrefixKeys =
         KeyEvent.VK_DOWN,
         KeyEvent.VK_LEFT,
         KeyEvent.VK_RIGHT,
+        // The 5 key with Num Lock off, on Windows and X11 respectively.
+        KeyEvent.VK_CLEAR,
+        KeyEvent.VK_BEGIN,
+        // X11 gives the keypad's arrows codes of their own, but the same text as the dedicated arrows.
+        KeyEvent.VK_KP_UP,
+        KeyEvent.VK_KP_DOWN,
+        KeyEvent.VK_KP_LEFT,
+        KeyEvent.VK_KP_RIGHT,
     )
 
 actual fun Key.getLabel(): String =

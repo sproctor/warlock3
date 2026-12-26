@@ -7,7 +7,7 @@ import warlockfe.warlock3.core.prefs.repositories.MacroRepository
 
 // Bump this and tag new entries in [defaultGlobalMacros] with the new number whenever defaults are
 // added, so existing users get them on upgrade (see [seedAndMigrateDefaultMacros]).
-const val MACRO_DEFAULTS_VERSION = 5
+const val MACRO_DEFAULTS_VERSION = 6
 
 data class DefaultMacro(
     val keyCombo: MacroKeyCombo,
@@ -60,6 +60,16 @@ val defaultGlobalMacros: List<DefaultMacro> =
         DefaultMacro(MacroKeyCombo(Key.PageDown.keyCode, ctrl = true), "{BufferBottom}", 5),
         DefaultMacro(MacroKeyCombo(Key.MoveHome.keyCode, ctrl = true), "{BufferTop}", 5),
         DefaultMacro(MacroKeyCombo(Key.MoveEnd.keyCode, ctrl = true), "{BufferBottom}", 5),
+        // The same scrolling keys on the keypad with Num Lock off. Every platform seeds them, though only
+        // the desktop sends them, because the global macros sync between machines.
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageUp.keyCode), "{PageUp}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageDown.keyCode), "{PageDown}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageUp.keyCode, shift = true), "{LineUp}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageDown.keyCode, shift = true), "{LineDown}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageUp.keyCode, ctrl = true), "{BufferTop}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadPageDown.keyCode, ctrl = true), "{BufferBottom}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadMoveHome.keyCode, ctrl = true), "{BufferTop}", 6),
+        DefaultMacro(MacroKeyCombo(Key.NumPadMoveEnd.keyCode, ctrl = true), "{BufferBottom}", 6),
     )
 
 /** Seeds the full current default set, but only when no global macros exist (used by reset-to-defaults). */
