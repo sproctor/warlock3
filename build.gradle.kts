@@ -21,7 +21,7 @@ subprojects {
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
 
     extensions.configure<KtlintExtension> {
-        version = "1.8.0"
+        version = "2.0.0"
         filter {
             exclude { entry ->
                 entry.file.invariantSeparatorsPath.contains("/build/")
