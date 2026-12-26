@@ -52,6 +52,7 @@ kotlinx-io = "0.9.3"
 kotlinx-serialization = "1.13.0"
 lifecycle = "2.11.1"
 navigation3 = "1.2.0"
+navigationevent = "1.1.1"
 reorderable = "3.1.0"
 tomlkt = "0.7.0"
 ksp = "2.3.15"
@@ -81,6 +82,7 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "androidx-core-splashscreen" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle" }
+androidx-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 antlr-kotlin-runtime = { module = "com.strumenta:antlr-kotlin-runtime", version.ref = "antlr-kotlin" }
 autolink = { module = "org.nibor.autolink:autolink", version.ref = "autolink" }
 clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
