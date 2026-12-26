@@ -64,9 +64,6 @@ fun IgnoresView(
             ignores.forEach { ignore ->
                 ListItem(
                     modifier = Modifier.bleedIntoPageMargin(),
-                    headlineContent = {
-                        Text(text = ignore.pattern)
-                    },
                     supportingContent = {
                         Text(text = ignore.matchSummary())
                     },
@@ -91,7 +88,9 @@ fun IgnoresView(
                             }
                         }
                     },
-                )
+                ) {
+                    Text(text = ignore.pattern)
+                }
             }
         }
         Row(
