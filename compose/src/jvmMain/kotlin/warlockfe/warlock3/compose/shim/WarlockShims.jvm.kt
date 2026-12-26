@@ -31,6 +31,14 @@ actual fun WarlockText(
 }
 
 @Composable
+actual fun WarlockHeading(
+    text: String,
+    modifier: Modifier,
+) {
+    Text(text, modifier = modifier)
+}
+
+@Composable
 actual fun WarlockSecondaryText(
     text: String,
     modifier: Modifier,

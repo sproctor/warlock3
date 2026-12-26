@@ -36,6 +36,13 @@ expect fun WarlockText(
     color: Color = Color.Unspecified,
 )
 
+/** The heading of a section within a page. */
+@Composable
+expect fun WarlockHeading(
+    text: String,
+    modifier: Modifier = Modifier,
+)
+
 /** De-emphasized text: a hint or note beside a control, drawn dimmer than [WarlockText]. */
 @Composable
 expect fun WarlockSecondaryText(
