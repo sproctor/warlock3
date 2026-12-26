@@ -14,12 +14,21 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SecureTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -149,6 +158,69 @@ actual fun WarlockTextField(
         label = placeholder?.let { @Composable { Text(it) } },
         lineLimits = TextFieldLineLimits.SingleLine,
     )
+}
+
+@Composable
+actual fun WarlockLabeledTextField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier,
+) {
+    WarlockTextField(state = state, modifier = modifier, placeholder = label)
+}
+
+@Composable
+actual fun WarlockLabeledPasswordField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier,
+) {
+    var revealed by remember { mutableStateOf(false) }
+    val toggle: @Composable () -> Unit = {
+        TextButton(onClick = { revealed = !revealed }) {
+            Text(if (revealed) "Hide" else "Show")
+        }
+    }
+    if (revealed) {
+        TextField(
+            state = state,
+            modifier = modifier,
+            label = { Text(label) },
+            lineLimits = TextFieldLineLimits.SingleLine,
+            trailingIcon = toggle,
+        )
+    } else {
+        SecureTextField(
+            state = state,
+            modifier = modifier,
+            label = { Text(label) },
+            trailingIcon = toggle,
+        )
+    }
+}
+
+@Composable
+actual fun WarlockChoiceItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    ListItem(onClick = onClick, modifier = modifier) {
+        Text(text)
+    }
+}
+
+@Composable
+actual fun WarlockHorizontalDivider(modifier: Modifier) {
+    HorizontalDivider(modifier = modifier)
+}
+
+@Composable
+actual fun WarlockSurface(
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    Surface(modifier = modifier, content = content)
 }
 
 @Composable
