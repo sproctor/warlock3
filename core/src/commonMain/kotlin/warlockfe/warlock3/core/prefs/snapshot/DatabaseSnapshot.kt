@@ -5,6 +5,7 @@ import kotlinx.io.buffered
 import kotlinx.io.files.FileSystem
 import kotlinx.io.files.Path
 import warlockfe.warlock3.core.prefs.config.tryWithFileLock
+import warlockfe.warlock3.core.util.bestEffort
 
 private val logger = Logger.withTag("DatabaseSnapshot")
 
@@ -204,9 +205,10 @@ private fun deleteDatabaseFiles(
     fileSystem: FileSystem,
 ) {
     val parent = path.parent ?: Path(".")
-    runCatching { fileSystem.delete(path, mustExist = false) }
+    bestEffort("delete $path") { fileSystem.delete(path, mustExist = false) }
     for (suffix in sidecarSuffixes) {
-        runCatching { fileSystem.delete(Path(parent, path.name + suffix), mustExist = false) }
+        val sidecar = Path(parent, path.name + suffix)
+        bestEffort("delete $sidecar") { fileSystem.delete(sidecar, mustExist = false) }
     }
 }
 
@@ -239,17 +241,18 @@ fun copySnapshot(
         copyFile(source, mainTmp, fileSystem)
 
         if (fileSystem.exists(target)) {
-            runCatching { fileSystem.delete(mainTmp, mustExist = false) }
+            bestEffort("delete $mainTmp") { fileSystem.delete(mainTmp, mustExist = false) }
             return
         }
         // Drop any leftover sidecars BEFORE the main file lands, so there is never a moment where
-        // the freshly copied main coexists with a stale -wal/-shm that SQLite could mis-apply.
+        // the freshly copied main coexists with a stale -wal/-shm that SQLite could mis-apply. One
+        // that cannot be removed fails the copy for the same reason.
         for (suffix in sidecarSuffixes) {
-            runCatching { fileSystem.delete(Path(targetParent, target.name + suffix), mustExist = false) }
+            fileSystem.delete(Path(targetParent, target.name + suffix), mustExist = false)
         }
         fileSystem.atomicMove(mainTmp, target)
     } catch (t: Throwable) {
-        runCatching { fileSystem.delete(mainTmp, mustExist = false) }
+        bestEffort("delete $mainTmp") { fileSystem.delete(mainTmp, mustExist = false) }
         throw t
     }
 }
