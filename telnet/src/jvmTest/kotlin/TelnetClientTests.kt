@@ -66,6 +66,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -295,6 +296,29 @@ class TelnetClientTests {
             val line = await("response") { mainCalls().filterIsInstance<StreamCall.Line>().firstOrNull() }
             assertEquals("You see nothing special.", line.text.toText())
         }
+
+    @Test
+    fun whileTheServerEchoesTheCommandIsNotLogged() =
+        runBlocking<Unit> {
+            send(byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 1)) // IAC WILL ECHO
+            receive(3)
+            client.sendCommand("hunter2")
+            receive("hunter2\r\n".length)
+            send(byteArrayOf(0xFF.toByte(), 0xFC.toByte(), 1)) // IAC WONT ECHO
+            receive(3)
+            client.sendCommand("look")
+
+            // Commands are logged in order, so once the second is there the first would be too.
+            val log = await("the log") { logText().takeIf { ">look" in it } }
+            assertFalse("hunter2" in log, log)
+        }
+
+    private fun logText(): String =
+        java.io
+            .File(dir.toString(), "logs")
+            .walk()
+            .filter { it.isFile }
+            .joinToString("\n") { it.readText() }
 
     @Test
     fun whileTheServerEchoesTheCommandIsNotShown() =

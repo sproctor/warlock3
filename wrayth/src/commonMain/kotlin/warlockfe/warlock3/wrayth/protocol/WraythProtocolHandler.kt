@@ -293,7 +293,6 @@ class WraythProtocolHandler {
                         tagStack.firstOrNull()
                             ?: continue // rule #1
                     val tagName = content.name
-                    val matched: OpenTag
                     if (topOfStack.name != tagName) {
                         logger.e {
                             "Received end element ($tagName) does not match element on the top of the stack (${topOfStack.name})!"
@@ -303,17 +302,13 @@ class WraythProtocolHandler {
                                 // close excess tags - rule #3
                                 close(tagStack.removeFirst())?.let { events.add(it) }
                             }
-                            matched = tagStack.first()
                         } else {
                             // ignore unmatched end tag - rule #2
                             continue
                         }
-                    } else {
-                        // remove the matched tag from the stack - rule #0
-                        matched = tagStack.removeFirst()
                     }
-                    // rules 0, and 3
-                    close(matched)?.let { events.add(it) }
+                    // The matched tag is now on top; it comes off the stack as it closes - rules #0 and #3
+                    close(tagStack.removeFirst())?.let { events.add(it) }
                 }
 
                 is CharData -> {

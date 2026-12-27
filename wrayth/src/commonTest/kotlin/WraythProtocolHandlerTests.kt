@@ -2,6 +2,7 @@ import warlockfe.warlock3.core.client.PanelJustify
 import warlockfe.warlock3.core.client.PanelObject
 import warlockfe.warlock3.wrayth.protocol.WraythActionEvent
 import warlockfe.warlock3.wrayth.protocol.WraythCloseDialogEvent
+import warlockfe.warlock3.wrayth.protocol.WraythDataReceivedEvent
 import warlockfe.warlock3.wrayth.protocol.WraythDialogObjectEvent
 import warlockfe.warlock3.wrayth.protocol.WraythDialogWindowEvent
 import warlockfe.warlock3.wrayth.protocol.WraythOpenUrlEvent
@@ -487,5 +488,14 @@ class WraythProtocolHandlerTests {
         val events = WraythProtocolHandler().parseLine("<timestamp time=\"1700000000\"/>")
 
         assertEquals(emptyList(), events.filterIsInstance<WraythUnhandledTagEvent>())
+    }
+
+    @Test
+    fun aTagClosedOverAnUnclosedOneEndsOnce() {
+        val events = WraythProtocolHandler().parseLine("<d cmd=\"look\">foo<b>bar</d> tail")
+
+        assertEquals(1, events.filterIsInstance<WraythActionEvent>().size)
+        // The link is over, so what follows it is plain text again.
+        assertEquals(listOf(" tail"), events.filterIsInstance<WraythDataReceivedEvent>().map { it.text })
     }
 }
