@@ -12,10 +12,16 @@ class ScriptDirRepository(
     private val scriptDirDao: ScriptDirDao,
     private val warlockDirs: WarlockDirs,
     private val settingsProblems: SettingsProblems,
+    // The folders of the scripts downloaded from repositories (see ScriptRepositoryManager).
+    private val downloadedScriptDirs: () -> List<Path> = { emptyList() },
 ) {
     fun observeScriptDirs(characterId: String): Flow<List<String>> = scriptDirDao.observeByCharacter(characterId)
 
-    suspend fun getMappedScriptDirs(characterId: String): List<Path> =
+    /** Every folder to look for a script in, in order: the user's own before the downloaded ones. */
+    suspend fun getMappedScriptDirs(characterId: String): List<Path> = getUserScriptDirs(characterId) + downloadedScriptDirs()
+
+    /** The folders the user keeps scripts in. */
+    suspend fun getUserScriptDirs(characterId: String): List<Path> =
         (scriptDirDao.getByCharacterWithGlobal(characterId) + getDefaultDir())
             .toSet()
             .map { Path(it) }

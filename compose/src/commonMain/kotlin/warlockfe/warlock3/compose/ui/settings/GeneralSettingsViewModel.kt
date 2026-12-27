@@ -21,6 +21,9 @@ import warlockfe.warlock3.core.prefs.repositories.ClientSettingRepository
 import warlockfe.warlock3.core.prefs.repositories.MAX_TYPE_AHEAD_KEY
 import warlockfe.warlock3.core.prefs.repositories.SCRIPT_COMMAND_PREFIX_KEY
 import warlockfe.warlock3.core.prefs.repositories.ScriptDirRepository
+import warlockfe.warlock3.core.script.ScriptRepository
+import warlockfe.warlock3.core.script.ScriptRepositoryException
+import warlockfe.warlock3.core.script.ScriptRepositoryManager
 import warlockfe.warlock3.core.util.LogSettings
 import warlockfe.warlock3.core.util.LogType
 import warlockfe.warlock3.wrayth.settings.WraythImporter
@@ -29,6 +32,7 @@ class GeneralSettingsViewModel(
     initialCharacter: GameCharacter?,
     private val characterSettingsRepository: CharacterSettingsRepository,
     private val scriptDirRepository: ScriptDirRepository,
+    private val scriptRepositoryManager: ScriptRepositoryManager,
     private val clientSettingRepository: ClientSettingRepository,
     private val wraythImporter: WraythImporter,
 ) : ViewModel() {
@@ -70,6 +74,13 @@ class GeneralSettingsViewModel(
 
     val defaultScriptDir: String
         get() = scriptDirRepository.getDefaultDir()
+
+    /** Where scripts are downloaded from; the same for every character. */
+    val scriptRepositories: StateFlow<List<ScriptRepository>> =
+        scriptRepositoryManager.observeRepositories().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val autoUpdateScripts: StateFlow<Boolean> =
+        scriptRepositoryManager.observeAutoUpdates().stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     fun selectCharacter(character: GameCharacter?) {
         _currentCharacter.value = character
@@ -153,6 +164,37 @@ class GeneralSettingsViewModel(
                 path = path,
             )
         }
+    }
+
+    /** Adds a script repository, then hands [onResult] why it could not be, or null when it was. */
+    fun addScriptRepository(
+        address: String,
+        onResult: (String?) -> Unit,
+    ) {
+        viewModelScope.launch {
+            onResult(
+                try {
+                    scriptRepositoryManager.addRepository(address)
+                    null
+                } catch (e: ScriptRepositoryException) {
+                    e.message
+                },
+            )
+        }
+    }
+
+    fun removeScriptRepository(repository: ScriptRepository) {
+        viewModelScope.launch {
+            try {
+                scriptRepositoryManager.removeRepository(repository.url)
+            } catch (_: ScriptRepositoryException) {
+                // Already gone, by another window or an edit of client.toml.
+            }
+        }
+    }
+
+    fun putAutoUpdateScripts(value: Boolean) {
+        viewModelScope.launch { scriptRepositoryManager.setAutoUpdates(value) }
     }
 
     fun putTheme(value: ThemeSetting) {

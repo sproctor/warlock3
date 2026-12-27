@@ -41,6 +41,7 @@ import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
 import warlockfe.warlock3.compose.shim.WarlockTextField
 import warlockfe.warlock3.compose.ui.settings.GeneralSettingsViewModel
+import warlockfe.warlock3.compose.ui.settings.ScriptRepositoriesSection
 import warlockfe.warlock3.compose.ui.settings.SettingsCharacterSelector
 import warlockfe.warlock3.compose.util.createPlatformDialogSettings
 import warlockfe.warlock3.core.client.GameCharacter
@@ -231,6 +232,20 @@ fun DesktopGeneralSettingsView(
                     }
                 }
             WarlockButton(onClick = { scriptDirLauncher.launch() }, text = "Add a directory")
+
+            Spacer(Modifier.height(16.dp))
+
+            Text("Script repositories")
+            Spacer(Modifier.height(8.dp))
+            val scriptRepositories by viewModel.scriptRepositories.collectAsState()
+            val autoUpdateScripts by viewModel.autoUpdateScripts.collectAsState()
+            ScriptRepositoriesSection(
+                repositories = scriptRepositories,
+                autoUpdate = autoUpdateScripts,
+                onAdd = viewModel::addScriptRepository,
+                onRemove = viewModel::removeScriptRepository,
+                onAutoUpdateChange = viewModel::putAutoUpdateScripts,
+            )
 
             Spacer(Modifier.height(16.dp))
 

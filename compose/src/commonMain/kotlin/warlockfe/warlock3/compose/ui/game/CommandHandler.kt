@@ -15,28 +15,40 @@ const val CLIENT_COMMAND_PREFIX = '/'
  * Where a command line goes, after the character's aliases are applied: one starting with the
  * script prefix starts a script, one starting with [CLIENT_COMMAND_PREFIX] is the client's own
  * (`/kill`, `/list`, ...), and anything else is sent to the game. Scripts send their commands
- * through here too.
+ * through here too, by [handleFromScript].
  */
 internal class CommandHandler(
     private val client: WarlockClient,
     private val scriptManager: ScriptManager,
     private val scripts: ScriptControl,
+    private val scriptCommands: ScriptCommands,
     private val aliases: StateFlow<List<Alias>>,
     private val scriptCommandPrefix: StateFlow<String>,
 ) {
     private fun applyAliases(line: String): String = aliases.value.fold(line) { acc, alias -> alias.replace(acc) }
 
     /** Runs [line], returning what kind of command it turned out to be. */
-    suspend fun handle(line: String): SendCommandType {
+    suspend fun handle(line: String): SendCommandType = handle(line, fromScript = false)
+
+    /**
+     * Runs [line] for a script, which may do whatever the user can type but one thing: choosing
+     * what is downloaded onto the user's machine, with `/script`, is left to the user.
+     */
+    suspend fun handleFromScript(line: String): SendCommandType = handle(line, fromScript = true)
+
+    private suspend fun handle(
+        line: String,
+        fromScript: Boolean,
+    ): SendCommandType {
         val aliasedLine = applyAliases(line)
         val prefix = scriptCommandPrefix.value
         return if (aliasedLine.startsWith(prefix)) {
             client.print(StyledString(aliasedLine, WarlockStyle.Command))
-            scriptManager.startScript(client, aliasedLine.drop(prefix.length), ::handle)
+            scriptManager.startScript(client, aliasedLine.drop(prefix.length), ::handleFromScript)
             SendCommandType.SCRIPT
         } else if (aliasedLine.startsWith(CLIENT_COMMAND_PREFIX)) {
             client.print(StyledString(aliasedLine, WarlockStyle.Command))
-            handleClientCommand(aliasedLine.drop(1))
+            handleClientCommand(aliasedLine.drop(1), fromScript)
             SendCommandType.ACTION
         } else {
             client.sendCommand(aliasedLine)
@@ -44,7 +56,10 @@ internal class CommandHandler(
         }
     }
 
-    private suspend fun handleClientCommand(clientCommand: String) {
+    private suspend fun handleClientCommand(
+        clientCommand: String,
+        fromScript: Boolean,
+    ) {
         val (command, args) = clientCommand.splitFirstWord()
         when (command) {
             "kill" -> {
@@ -61,6 +76,14 @@ internal class CommandHandler(
 
             "list" -> {
                 scripts.printRunning()
+            }
+
+            "script" -> {
+                if (fromScript) {
+                    client.print(StyledString("A script can't use /script. Type it yourself.", WarlockStyle.Error))
+                } else {
+                    scriptCommands.run(args)
+                }
             }
 
             "disconnect", "dc" -> {

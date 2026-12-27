@@ -16,6 +16,7 @@ import warlockfe.warlock3.core.prefs.repositories.PresetRepository
 import warlockfe.warlock3.core.prefs.repositories.ScriptDirRepository
 import warlockfe.warlock3.core.prefs.repositories.VariableRepository
 import warlockfe.warlock3.core.prefs.repositories.WindowSettingsRepository
+import warlockfe.warlock3.core.script.ScriptRepositoryManager
 import warlockfe.warlock3.wrayth.settings.WraythImporter
 
 /**
@@ -27,6 +28,7 @@ class SettingsViewModelFactory(
     private val characterSettingsRepository: CharacterSettingsRepository,
     private val clientSettingRepository: ClientSettingRepository,
     private val scriptDirRepository: ScriptDirRepository,
+    private val scriptRepositoryManager: ScriptRepositoryManager,
     private val variableRepository: VariableRepository,
     private val macroRepository: MacroRepository,
     private val highlightRepository: HighlightRepositoryImpl,
@@ -69,6 +71,7 @@ class SettingsViewModelFactory(
             initialCharacter = initialCharacter,
             characterSettingsRepository = characterSettingsRepository,
             scriptDirRepository = scriptDirRepository,
+            scriptRepositoryManager = scriptRepositoryManager,
             clientSettingRepository = clientSettingRepository,
             wraythImporter = wraythImporter,
         )

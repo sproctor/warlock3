@@ -36,7 +36,7 @@ internal class ScriptLauncher(
 
     fun runFile(file: Path) {
         scope.launch(ioDispatcher) {
-            scriptManager.startScript(client, file, commands::handle)
+            scriptManager.startScript(client, file, commands::handleFromScript)
         }
     }
 
@@ -44,7 +44,7 @@ internal class ScriptLauncher(
     fun runAction(action: Action) {
         val script = action.script ?: return
         scope.launch(ioDispatcher) {
-            scriptManager.startScript(client, action.name, script, commands::handle)
+            scriptManager.startScript(client, action.name, script, commands::handleFromScript)
         }
     }
 
@@ -62,7 +62,7 @@ internal class ScriptLauncher(
                 when (val load = mudScriptStore.load(characterId, offer)) {
                     is MudScriptLoad.Loaded -> {
                         client.print(StyledString("The MUD sent a script (version ${offer.version}).", WarlockStyle.Echo))
-                        scriptManager.startScript(client, MUD_SCRIPT_NAME, load.script, commands::handle, extension = "lua")
+                        scriptManager.startScript(client, MUD_SCRIPT_NAME, load.script, commands::handleFromScript, extension = "lua")
                     }
 
                     is MudScriptLoad.Failed -> {

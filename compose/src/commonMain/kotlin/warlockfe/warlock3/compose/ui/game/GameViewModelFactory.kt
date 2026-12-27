@@ -96,6 +96,8 @@ class GameViewModelFactory(
                 commandHistoryRepository = commandHistoryRepository,
                 connectionRepository = connectionRepository,
                 mudScriptStore = mudScriptStore,
+                scriptRepositoryManager = scriptRepositoryManager,
+                scriptDirRepository = scriptDirRepository,
                 ioDispatcher = ioDispatcher,
                 reconnectAction = reconnect,
                 onReconnectStoppedScripts = onReconnectStoppedScripts,

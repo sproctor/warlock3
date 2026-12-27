@@ -375,6 +375,10 @@ data class ClientConfig(
     val autoConnectLastConnection: Boolean = false,
     @TomlComment("How far the global default-macro set has been merged in. Managed automatically; do not edit.")
     val macroDefaultsVersion: Int? = null,
+    @TomlComment("Where scripts are downloaded from. When absent, just https://github.com/WarlockFE/scripts.")
+    val scriptRepositories: List<String>? = null,
+    @TomlComment("When true, downloaded scripts are updated each time Warlock starts.")
+    val autoUpdateScripts: Boolean = true,
 )
 
 /**
