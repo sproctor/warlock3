@@ -78,6 +78,7 @@ uri = "0.0.21"
 xmlutil = "1.0.2.1"
 
 compileSdk = "37"
+compileSdkMinor = "2"
 minSdk = "26"
 targetSdk = "37"
 jvmToolchainVersion = "21"
