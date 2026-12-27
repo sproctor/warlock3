@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
@@ -176,27 +177,19 @@ actual fun WarlockLabeledPasswordField(
     modifier: Modifier,
 ) {
     var revealed by remember { mutableStateOf(false) }
-    val toggle: @Composable () -> Unit = {
-        TextButton(onClick = { revealed = !revealed }) {
-            Text(if (revealed) "Hide" else "Show")
-        }
-    }
-    if (revealed) {
-        TextField(
-            state = state,
-            modifier = modifier,
-            label = { Text(label) },
-            lineLimits = TextFieldLineLimits.SingleLine,
-            trailingIcon = toggle,
-        )
-    } else {
-        SecureTextField(
-            state = state,
-            modifier = modifier,
-            label = { Text(label) },
-            trailingIcon = toggle,
-        )
-    }
+    // One field for both states: it keeps focus across the toggle, and keeps the password keyboard,
+    // which neither autocorrects what is typed nor learns it.
+    SecureTextField(
+        state = state,
+        modifier = modifier,
+        label = { Text(label) },
+        trailingIcon = {
+            TextButton(onClick = { revealed = !revealed }) {
+                Text(if (revealed) "Hide" else "Show")
+            }
+        },
+        textObfuscationMode = if (revealed) TextObfuscationMode.Visible else TextObfuscationMode.System,
+    )
 }
 
 @Composable
