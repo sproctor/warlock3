@@ -179,11 +179,14 @@ class SgeViewModel(
         }
     }
 
-    fun goBack() {
-        // Pop the current entry and show the previous one. No-op if the stack is empty
-        // (e.g. the back button was double-clicked).
-        backStack.removeLastOrNull()
+    /**
+     * Pops the current step and shows the previous one. Returns false when there was no step to pop,
+     * as after a failed connection to the SGE server: all that is left is to close the wizard.
+     */
+    fun goBack(): Boolean {
+        backStack.removeLastOrNull() ?: return false
         backStack.lastOrNull()?.let { _state.value = it }
+        return true
     }
 
     fun saveAccount(account: AccountEntity) {
