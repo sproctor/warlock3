@@ -1,13 +1,11 @@
-package warlockfe.warlock3.compose.desktop.ui.sge
+package warlockfe.warlock3.compose.ui.sge
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -15,23 +13,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.jetbrains.jewel.ui.component.Text
 import warlockfe.warlock3.compose.shim.WarlockButton
+import warlockfe.warlock3.compose.shim.WarlockLabeledPasswordField
+import warlockfe.warlock3.compose.shim.WarlockLabeledTextField
 import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
-import warlockfe.warlock3.compose.shim.WarlockPasswordField
-import warlockfe.warlock3.compose.shim.WarlockTextField
 import warlockfe.warlock3.core.prefs.models.AccountEntity
 
+/** The form of the SGE connect wizard that takes an account's username and password. */
 @Composable
-fun DesktopAccountsView(
+fun SgeLoginView(
     initialUsername: String?,
-    initialPassword: String?,
-    onAccountSelect: (AccountEntity) -> Unit,
+    onSubmit: (AccountEntity) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val username = rememberTextFieldState(initialUsername ?: "")
-    val password = rememberTextFieldState(initialPassword ?: "")
+    val password = rememberTextFieldState()
 
     Column(
         modifier = modifier.fillMaxSize(),
@@ -41,18 +38,15 @@ fun DesktopAccountsView(
             Column(
                 modifier = Modifier.align(Alignment.Center),
             ) {
-                Text("Username")
-                Spacer(Modifier.height(4.dp))
-                WarlockTextField(
-                    modifier = Modifier.padding(8.dp).width(280.dp),
+                WarlockLabeledTextField(
                     state = username,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text("Password")
-                Spacer(Modifier.height(4.dp))
-                WarlockPasswordField(
+                    label = "Username",
                     modifier = Modifier.padding(8.dp).width(280.dp),
+                )
+                WarlockLabeledPasswordField(
                     state = password,
+                    label = "Password",
+                    modifier = Modifier.padding(8.dp).width(280.dp),
                 )
             }
         }
@@ -66,7 +60,7 @@ fun DesktopAccountsView(
             WarlockOutlinedButton(onClick = onCancel, text = "Cancel")
             WarlockButton(
                 onClick = {
-                    onAccountSelect(
+                    onSubmit(
                         AccountEntity(
                             username.text.toString().trim(),
                             password.text.toString().trim(),

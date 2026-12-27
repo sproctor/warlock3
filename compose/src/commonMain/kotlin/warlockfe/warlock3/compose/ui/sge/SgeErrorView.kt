@@ -7,12 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
+import warlockfe.warlock3.compose.shim.WarlockText
 
 @Composable
 fun SgeErrorView(
@@ -22,18 +22,17 @@ fun SgeErrorView(
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            Text(modifier = Modifier.align(Alignment.Center), text = message)
+            WarlockText(modifier = Modifier.align(Alignment.Center), text = message)
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Start,
         ) {
-            Button(
+            WarlockOutlinedButton(
                 modifier = Modifier.padding(16.dp),
                 onClick = backPressed,
-            ) {
-                Text("BACK")
-            }
+                text = "Back",
+            )
         }
     }
 }

@@ -1,5 +1,12 @@
 package warlockfe.warlock3.compose.shim
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldState
@@ -9,9 +16,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.foundation.theme.LocalContentColor
+import org.jetbrains.jewel.ui.Orientation
 import org.jetbrains.jewel.ui.component.CheckboxRow
 import org.jetbrains.jewel.ui.component.DefaultButton
+import org.jetbrains.jewel.ui.component.Divider
 import org.jetbrains.jewel.ui.component.OutlinedButton
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.TextField
@@ -98,4 +108,69 @@ actual fun WarlockTextField(
         onKeyboardAction = onSubmit?.let { submit -> KeyboardActionHandler { submit() } },
         placeholder = placeholder?.let { @Composable { Text(it) } },
     )
+}
+
+@Composable
+actual fun WarlockLabeledTextField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier,
+) {
+    LabeledField(label, modifier) {
+        WarlockTextField(state = state, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+actual fun WarlockLabeledPasswordField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier,
+) {
+    LabeledField(label, modifier) {
+        WarlockPasswordField(state = state, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun LabeledField(
+    label: String,
+    modifier: Modifier = Modifier,
+    field: @Composable () -> Unit,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label)
+        field()
+    }
+}
+
+@Composable
+actual fun WarlockChoiceItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    Text(
+        text = text,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(12.dp),
+    )
+}
+
+@Composable
+actual fun WarlockHorizontalDivider(modifier: Modifier) {
+    Divider(orientation = Orientation.Horizontal, modifier = modifier.fillMaxWidth())
+}
+
+@Composable
+actual fun WarlockSurface(
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier = modifier.background(JewelTheme.globalColors.panelBackground)) {
+        content()
+    }
 }

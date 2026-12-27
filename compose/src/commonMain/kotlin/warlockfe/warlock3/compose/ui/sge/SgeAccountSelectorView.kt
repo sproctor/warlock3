@@ -1,6 +1,5 @@
-package warlockfe.warlock3.compose.desktop.ui.sge
+package warlockfe.warlock3.compose.ui.sge
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,12 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.jetbrains.jewel.ui.Orientation
-import org.jetbrains.jewel.ui.component.Divider
-import org.jetbrains.jewel.ui.component.Text
 import warlockfe.warlock3.compose.shim.WarlockButton
 import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
-import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
 import warlockfe.warlock3.core.prefs.models.AccountEntity
 
 /**
@@ -29,7 +24,7 @@ import warlockfe.warlock3.core.prefs.models.AccountEntity
  * straight through to the form when there are no saved accounts yet.
  */
 @Composable
-fun DesktopSgeAccountSelectorView(
+fun SgeAccountSelectorView(
     accounts: List<AccountEntity>,
     onAccountSelect: (AccountEntity) -> Unit,
     onSaveAccount: (AccountEntity) -> Unit,
@@ -42,10 +37,9 @@ fun DesktopSgeAccountSelectorView(
     var prefillUsername by remember { mutableStateOf<String?>(null) }
 
     if (showForm) {
-        DesktopAccountsView(
+        SgeLoginView(
             initialUsername = prefillUsername,
-            initialPassword = null,
-            onAccountSelect = onSaveAccount,
+            onSubmit = onSaveAccount,
             onCancel = {
                 if (accounts.isEmpty()) {
                     onCancel()
@@ -58,28 +52,20 @@ fun DesktopSgeAccountSelectorView(
         )
     } else {
         Column(modifier = modifier.fillMaxSize()) {
-            WarlockScrollableColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                accounts.forEachIndexed { index, account ->
-                    Text(
-                        text = account.username,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (account.password.isNullOrEmpty()) {
-                                        // No saved password; open the form to enter one.
-                                        prefillUsername = account.username
-                                        showForm = true
-                                    } else {
-                                        onAccountSelect(account)
-                                    }
-                                }.padding(horizontal = 12.dp, vertical = 12.dp),
-                    )
-                    if (index < accounts.size - 1) {
-                        Divider(orientation = Orientation.Horizontal, modifier = Modifier.fillMaxWidth())
+            SgeChoiceList(
+                choices = accounts,
+                label = { it.username },
+                onSelect = { account ->
+                    if (account.password.isNullOrEmpty()) {
+                        // No saved password; open the form to enter one.
+                        prefillUsername = account.username
+                        showForm = true
+                    } else {
+                        onAccountSelect(account)
                     }
-                }
-            }
+                },
+                modifier = Modifier.weight(1f),
+            )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),

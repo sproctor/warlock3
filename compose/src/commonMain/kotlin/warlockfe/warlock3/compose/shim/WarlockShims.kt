@@ -100,6 +100,44 @@ expect fun WarlockTextField(
     placeholder: String? = null,
 )
 
+/** A [WarlockTextField] for a form, with [label] naming it whether or not it is empty. */
+@Composable
+expect fun WarlockLabeledTextField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+)
+
+/**
+ * A [WarlockLabeledTextField] that masks what is typed, with a Show/Hide button so the user can
+ * check it.
+ */
+@Composable
+expect fun WarlockLabeledPasswordField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+)
+
+/** A full-width row of a list that picks one thing: clicking anywhere on it runs [onClick]. */
+@Composable
+expect fun WarlockChoiceItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+)
+
+/** A full-width line between two rows. */
+@Composable
+expect fun WarlockHorizontalDivider(modifier: Modifier = Modifier)
+
+/** The background of a whole screen, in the platform theme's color. */
+@Composable
+expect fun WarlockSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+)
+
 /** A column that scrolls vertically, with the platform's scrollbar. */
 @Composable
 expect fun WarlockScrollableColumn(
