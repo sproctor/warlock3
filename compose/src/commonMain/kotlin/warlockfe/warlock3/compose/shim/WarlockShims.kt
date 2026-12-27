@@ -28,6 +28,16 @@ expect val warlockContentColor: Color
  */
 expect val disclosureArrowSize: Dp
 
+/**
+ * While [enabled], the system's back button or gesture calls [onBack], ahead of the back handling of
+ * any screen around this one. Desktop has no system back, so there it does nothing.
+ */
+@Composable
+expect fun WarlockBackHandler(
+    enabled: Boolean,
+    onBack: () -> Unit,
+)
+
 /** A line of text in the platform's body style. [color] defaults to the current content color. */
 @Composable
 expect fun WarlockText(

@@ -28,6 +28,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import warlockfe.warlock3.compose.components.DropdownSelect
 import warlockfe.warlock3.compose.components.ScrollableColumn
 
@@ -35,6 +38,18 @@ actual val warlockContentColor: Color
     @Composable get() = LocalContentColor.current
 
 actual val disclosureArrowSize: Dp = 20.dp
+
+@Composable
+actual fun WarlockBackHandler(
+    enabled: Boolean,
+    onBack: () -> Unit,
+) {
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = enabled,
+        onBackCompleted = onBack,
+    )
+}
 
 @Composable
 actual fun WarlockText(
