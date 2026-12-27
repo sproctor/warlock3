@@ -3,6 +3,7 @@ package warlockfe.warlock3.compose.util
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -73,7 +74,7 @@ class RenderingBenchmark {
 
     // Lazy so a headless font/skiko problem (if any) only fails the layout benchmarks, not the rest.
     private val measurer: TextMeasurer by lazy {
-        TextMeasurer(createFontFamilyResolver(), Density(1f), LayoutDirection.Ltr)
+        TextMeasurer(createFontFamilyResolver(), LocaleList("en-US"), Density(1f), LayoutDirection.Ltr)
     }
 
     @Benchmark

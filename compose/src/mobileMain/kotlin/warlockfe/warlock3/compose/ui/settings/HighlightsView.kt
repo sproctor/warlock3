@@ -115,9 +115,6 @@ fun HighlightsView(
                     ReorderableItem(modifier = Modifier.fillMaxWidth()) {
                         ListItem(
                             modifier = Modifier.bleedIntoPageMargin(),
-                            headlineContent = {
-                                Text(text = highlight.pattern)
-                            },
                             leadingContent = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
@@ -153,7 +150,9 @@ fun HighlightsView(
                                     }
                                 }
                             },
-                        )
+                        ) {
+                            Text(text = highlight.pattern)
+                        }
                     }
                 }
             }

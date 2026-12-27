@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -15,7 +14,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -36,6 +34,7 @@ import warlockfe.warlock3.compose.generated.resources.Res
 import warlockfe.warlock3.compose.generated.resources.add
 import warlockfe.warlock3.compose.generated.resources.delete
 import warlockfe.warlock3.compose.generated.resources.edit
+import warlockfe.warlock3.compose.util.regexErrorMessage
 import warlockfe.warlock3.core.client.GameCharacter
 import warlockfe.warlock3.core.prefs.models.AliasEntity
 import kotlin.uuid.Uuid
@@ -60,9 +59,6 @@ fun AliasView(
             aliases.forEach { alias ->
                 ListItem(
                     modifier = Modifier.bleedIntoPageMargin(),
-                    headlineContent = {
-                        Text(text = alias.pattern)
-                    },
                     trailingContent = {
                         Row {
                             IconButton(
@@ -84,7 +80,9 @@ fun AliasView(
                             }
                         }
                     },
-                )
+                ) {
+                    Text(text = alias.pattern)
+                }
             }
         }
         Row(
@@ -164,12 +162,7 @@ fun EditAliasDialog(
                 LaunchedEffect(Unit) {
                     snapshotFlow { pattern.text.toString() }
                         .collectLatest {
-                            try {
-                                Regex(it)
-                                patternError = null
-                            } catch (e: Exception) {
-                                patternError = e.message
-                            }
+                            patternError = regexErrorMessage(it)
                         }
                 }
                 TextField(

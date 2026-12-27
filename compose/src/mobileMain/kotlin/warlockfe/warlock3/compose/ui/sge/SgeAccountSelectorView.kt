@@ -1,6 +1,5 @@
 package warlockfe.warlock3.compose.ui.sge
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,18 +60,18 @@ fun SgeAccountSelectorView(
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 itemsIndexed(accounts) { index, account ->
                     ListItem(
-                        modifier =
-                            Modifier.clickable {
-                                if (account.password.isNullOrEmpty()) {
-                                    // No saved password; open the form to enter one.
-                                    prefillUsername = account.username
-                                    showForm = true
-                                } else {
-                                    onAccountSelect(account)
-                                }
-                            },
-                        headlineContent = { Text(account.username) },
-                    )
+                        onClick = {
+                            if (account.password.isNullOrEmpty()) {
+                                // No saved password; open the form to enter one.
+                                prefillUsername = account.username
+                                showForm = true
+                            } else {
+                                onAccountSelect(account)
+                            }
+                        },
+                    ) {
+                        Text(account.username)
+                    }
                     if (index < accounts.size - 1) {
                         HorizontalDivider()
                     }

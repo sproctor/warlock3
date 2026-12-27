@@ -99,9 +99,6 @@ fun NamesView(
             names.forEach { name ->
                 ListItem(
                     modifier = Modifier.bleedIntoPageMargin(),
-                    headlineContent = {
-                        Text(text = name.text)
-                    },
                     leadingContent = {
                         StyleChip(
                             resolved = resolve(listOf(name.toStyleLayer().resolveRefs(palette))),
@@ -131,7 +128,9 @@ fun NamesView(
                             }
                         }
                     },
-                )
+                ) {
+                    Text(text = name.text)
+                }
             }
         }
         Row(

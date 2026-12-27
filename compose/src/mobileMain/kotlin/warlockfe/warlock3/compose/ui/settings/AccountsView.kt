@@ -40,7 +40,6 @@ fun AccountsView(
     ScrollableColumn(modifier.fillMaxSize()) {
         accounts.forEach { account ->
             ListItem(
-                headlineContent = { Text(account.username) },
                 supportingContent = {
                     Text(if (account.password.isNullOrEmpty()) "No password saved" else "Password saved")
                 },
@@ -61,7 +60,9 @@ fun AccountsView(
                         }
                     }
                 },
-            )
+            ) {
+                Text(account.username)
+            }
         }
     }
 

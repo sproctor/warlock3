@@ -27,6 +27,7 @@ import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
 import warlockfe.warlock3.compose.shim.WarlockTextField
 import warlockfe.warlock3.compose.ui.settings.IgnoresViewModel
 import warlockfe.warlock3.compose.ui.settings.SettingsListScaffold
+import warlockfe.warlock3.compose.util.regexErrorMessage
 import warlockfe.warlock3.core.client.GameCharacter
 import warlockfe.warlock3.core.prefs.models.Ignore
 import warlockfe.warlock3.core.prefs.models.IgnoreMatchMode
@@ -114,17 +115,7 @@ private fun DesktopEditIgnoreDialog(
     var ignoreCase by remember { mutableStateOf(ignore.ignoreCase) }
 
     // Only a regex ignore needs a valid regex; a text ignore may freely contain regex metacharacters.
-    val patternError =
-        if (isRegex) {
-            try {
-                Regex(pattern.text.toString())
-                null
-            } catch (e: Exception) {
-                e.message ?: "Invalid regex"
-            }
-        } else {
-            null
-        }
+    val patternError = if (isRegex) regexErrorMessage(pattern.text.toString()) else null
 
     WarlockDialog(
         title = "Edit Ignore",

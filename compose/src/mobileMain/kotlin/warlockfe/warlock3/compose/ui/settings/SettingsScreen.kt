@@ -1,6 +1,5 @@
 package warlockfe.warlock3.compose.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import org.jetbrains.compose.resources.painterResource
 import warlockfe.warlock3.compose.components.LocalScrollbarGutter
 import warlockfe.warlock3.compose.components.ScrollableColumn
@@ -33,7 +35,8 @@ import warlockfe.warlock3.core.client.GameCharacter
 
 /**
  * Top-level settings navigator. Shows a list of [SettingsPage] categories; selecting one shows that
- * page's content. The top-bar navigation icon backs out of a page to the list, then closes settings.
+ * page's content. The top-bar navigation icon and system back both back out of a page to the list, then
+ * close settings.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,13 +51,18 @@ fun SettingsScreen(
     windowLiveContext: WindowSettingsLiveContext? = null,
 ) {
     var page: SettingsPage? by remember { mutableStateOf(initialPage) }
+    val goBack = { if (page == null) onClose() else page = null }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        onBackCompleted = goBack,
+    )
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
                 title = { Text(page?.title ?: "Settings") },
                 navigationIcon = {
-                    IconButton(onClick = { if (page == null) onClose() else page = null }) {
+                    IconButton(onClick = goBack) {
                         Icon(
                             painter =
                                 painterResource(
@@ -85,8 +93,7 @@ fun SettingsScreen(
                             }
                             SettingsPage.entries.filter { it.group == group }.forEach { entry ->
                                 ListItem(
-                                    modifier = Modifier.clickable { page = entry },
-                                    headlineContent = { Text(entry.title) },
+                                    onClick = { page = entry },
                                     leadingContent = {
                                         Icon(
                                             painter = painterResource(entry.icon),
@@ -99,7 +106,9 @@ fun SettingsScreen(
                                             contentDescription = null,
                                         )
                                     },
-                                )
+                                ) {
+                                    Text(entry.title)
+                                }
                             }
                         }
                     }

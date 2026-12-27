@@ -7,7 +7,7 @@ import com.seanproctor.lua.LuaValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -88,6 +88,10 @@ internal class LuaBindings(
 
     // How many events [events] has lost to the script falling behind; counted by the gatherers.
     private val lostEvents = AtomicLong(0L)
+
+    // Where sounds play: on the script's dispatcher, but with a job of its own, so that a script that
+    // plays a sound and ends at once, cancelling its own scope, still has it played.
+    private val soundScope = CoroutineScope(instance.scope.coroutineContext + SupervisorJob())
 
     // The bootstrap's dispatchers, taken as handles so the globals can be removed.
     private lateinit var dispatchGmcp: LuaValue.Function
@@ -248,9 +252,7 @@ internal class LuaBindings(
             val window = args.getOrNull(4)?.asString() ?: "main"
             val target = scriptable("flashBackground")
             when {
-                total <= 0.0 || fadeIn < 0.0 || fadeOut < 0.0 -> {
-                    Unit
-                }
+                total <= 0.0 || fadeIn < 0.0 || fadeOut < 0.0 -> {}
 
                 fadeIn + fadeOut > total -> {
                     // Reported, but not fatal: the script goes on without the flash.
@@ -275,12 +277,11 @@ internal class LuaBindings(
                 args.firstOrNull()?.asString()?.takeIf { it.isNotBlank() }
                     ?: throw IllegalArgumentException("playSound needs the sound file to play")
             // Not waited for: loading the sound can take a while, and the script's other handlers
-            // should not be held up meanwhile. NonCancellable, so a script that plays a sound and
-            // ends at once, cancelling its scope, still has it played.
+            // should not be held up meanwhile.
             // Not the script's child, so a throw escaping it goes to the app's uncaught-exception
             // handler, which on Android ends the app: only one the runtime cannot recover from
             // is let through.
-            instance.scope.launch(NonCancellable) {
+            soundScope.launch {
                 // A throw (an Error too: the audio stack can fail to load) is reported like a
                 // returned error, short of one the runtime cannot recover from.
                 val error =
@@ -446,9 +447,7 @@ internal class LuaBindings(
                         events.trySend(ScriptEvent.Gmcp(event.name, event.data))
                     }
 
-                    else -> {
-                        Unit
-                    }
+                    else -> {}
                 }
             }
         }

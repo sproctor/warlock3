@@ -134,6 +134,8 @@ kotlin {
                 implementation(libs.compose.material3)
                 implementation(libs.compose.docking.material3)
                 implementation(libs.fastscroller.core)
+                // The system back handler
+                implementation(libs.androidx.navigationevent.compose)
             }
         }
         commonTest.dependencies {

@@ -1,6 +1,5 @@
 package warlockfe.warlock3.compose.ui.sge
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,7 +52,9 @@ fun CharacterListItem(
     modifier: Modifier = Modifier,
 ) {
     ListItem(
-        modifier = modifier.clickable(onClick = onClick),
-        headlineContent = { Text(character.name) },
-    )
+        onClick = onClick,
+        modifier = modifier,
+    ) {
+        Text(character.name)
+    }
 }

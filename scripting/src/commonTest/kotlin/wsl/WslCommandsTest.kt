@@ -1,6 +1,7 @@
 package warlockfe.warlock3.scripting.wsl
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.buffered
@@ -427,6 +428,28 @@ class WslCommandsTest {
         runTest {
             val ctx = buildTestContext(backgroundScope)
             assertFailsWith<WslRuntimeException> { ctx.command("matchwait", "") }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun matchWaitGoesToTheFirstMatchOfTheFirstLineThatHasOne() =
+        runTest(UnconfinedTestDispatcher()) {
+            val client = FakeWarlockClient()
+            val lines = parseLines("first:\necho 1\nsecond:\necho 2\nthird:\necho 3\n")
+            val ctx = buildTestContext(backgroundScope, lines = lines, client = client)
+            // Marks the script running: matchwait passes over what arrives while it isn't.
+            ctx.scriptInstance.resume()
+            ctx.command("match", "first a troll")
+            ctx.command("match", "second an orc")
+            ctx.command("match", "third orc arrives")
+
+            val waiting = launch { ctx.command("matchwait") }
+            client.emit(ClientTextEvent("a kobold arrives", "main"))
+            assertTrue(waiting.isActive, "a line without a match should not end the wait")
+            client.emit(ClientTextEvent("an orc arrives", "main"))
+            waiting.join()
+
+            assertEquals(lines.first { "second" in it.labels }, ctx.getNextLine())
         }
 
     // --- highlights and names ---

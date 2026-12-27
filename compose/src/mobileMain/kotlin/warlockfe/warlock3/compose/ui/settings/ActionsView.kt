@@ -95,7 +95,6 @@ fun ActionsView(
                 ListItem(
                     modifier = Modifier.bleedIntoPageMargin(),
                     leadingContent = groupIndicator(action),
-                    headlineContent = { Text(action.name.ifBlank { "(unnamed)" }) },
                     supportingContent = { Text(if (action.isGroup) "Group" else "Script") },
                     trailingContent = {
                         Row {
@@ -108,7 +107,9 @@ fun ActionsView(
                             }
                         }
                     },
-                )
+                ) {
+                    Text(action.name.ifBlank { "(unnamed)" })
+                }
             }
         }
         Row(
@@ -177,7 +178,6 @@ private fun ActionIdListEditor(
         ListItem(
             modifier = if (bleedRows) Modifier.bleedIntoPageMargin() else Modifier,
             leadingContent = action?.let { groupIndicator(it) },
-            headlineContent = { Text(action?.name?.ifBlank { "(unnamed)" } ?: "(missing action)") },
             trailingContent = {
                 Row {
                     IconButton(onClick = { onChange(ids.moveItem(index, index - 1)) }, enabled = index > 0) {
@@ -194,7 +194,9 @@ private fun ActionIdListEditor(
                     }
                 }
             },
-        )
+        ) {
+            Text(action?.name?.ifBlank { "(unnamed)" } ?: "(missing action)")
+        }
     }
     ActionPickerButton(candidates = candidates, onPick = { onChange(ids + it) })
 }

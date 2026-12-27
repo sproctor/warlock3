@@ -37,6 +37,7 @@ import warlockfe.warlock3.compose.generated.resources.add
 import warlockfe.warlock3.compose.generated.resources.delete
 import warlockfe.warlock3.compose.generated.resources.edit
 import warlockfe.warlock3.compose.shim.WarlockCheckboxRow
+import warlockfe.warlock3.compose.util.regexErrorMessage
 import warlockfe.warlock3.core.client.GameCharacter
 import warlockfe.warlock3.core.prefs.models.Ignore
 import warlockfe.warlock3.core.prefs.models.IgnoreMatchMode
@@ -64,9 +65,6 @@ fun IgnoresView(
             ignores.forEach { ignore ->
                 ListItem(
                     modifier = Modifier.bleedIntoPageMargin(),
-                    headlineContent = {
-                        Text(text = ignore.pattern)
-                    },
                     supportingContent = {
                         Text(text = ignore.matchSummary())
                     },
@@ -91,7 +89,9 @@ fun IgnoresView(
                             }
                         }
                     },
-                )
+                ) {
+                    Text(text = ignore.pattern)
+                }
             }
         }
         Row(
@@ -139,17 +139,7 @@ fun EditIgnoreDialog(
     var ignoreCase by remember { mutableStateOf(ignore.ignoreCase) }
 
     // Only a regex ignore needs a valid regex; a text ignore may freely contain regex metacharacters.
-    val patternError =
-        if (isRegex) {
-            try {
-                Regex(pattern.text.toString())
-                null
-            } catch (e: Exception) {
-                e.message ?: "Invalid regex"
-            }
-        } else {
-            null
-        }
+    val patternError = if (isRegex) regexErrorMessage(pattern.text.toString()) else null
 
     AlertDialog(
         onDismissRequest = onClose,
