@@ -32,12 +32,27 @@ actual val warlockContentColor: Color
 actual val disclosureArrowSize: Dp = 16.dp
 
 @Composable
+actual fun WarlockBackHandler(
+    enabled: Boolean,
+    onBack: () -> Unit,
+) {
+}
+
+@Composable
 actual fun WarlockText(
     text: String,
     modifier: Modifier,
     color: Color,
 ) {
     Text(text, modifier = modifier, color = color)
+}
+
+@Composable
+actual fun WarlockHeading(
+    text: String,
+    modifier: Modifier,
+) {
+    Text(text, modifier = modifier)
 }
 
 @Composable
