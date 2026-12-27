@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,10 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.oikvpqya.compose.fastscroller.ScrollbarAdapter
 import io.github.oikvpqya.compose.fastscroller.ScrollbarStyle
 import io.github.oikvpqya.compose.fastscroller.ThumbStyle
 import io.github.oikvpqya.compose.fastscroller.TrackStyle
@@ -104,7 +107,7 @@ fun BoxScope.ScrollableColumn(
         content()
         Spacer(Modifier.height(contentPadding.calculateBottomPadding()))
     }
-    VerticalScrollbar(
+    FittingVerticalScrollbar(
         adapter = rememberScrollbarAdapter(state),
         style = scrollbarStyle,
         modifier =
@@ -144,7 +147,7 @@ fun ScrollableLazyColumn(
             userScrollEnabled = userScrollEnabled,
             content = content,
         )
-        VerticalScrollbar(
+        FittingVerticalScrollbar(
             adapter = rememberScrollbarAdapter(state),
             style = scrollbarStyle,
             modifier =
@@ -152,6 +155,31 @@ fun ScrollableLazyColumn(
                     .align(Alignment.CenterEnd)
                     .height(with(LocalDensity.current) { height.toDp() }),
         )
+    }
+}
+
+/**
+ * fastscroller's [VerticalScrollbar], left out while it is no taller than its thumb's minimum height.
+ * The library draws nothing at that size but still takes drags, and a drag there crashes: below the
+ * minimum on an empty range, exactly at it on a division by zero
+ * (https://github.com/oikvpqya/fastscroller-compose-multiplatform/issues/21). The keyboard opening can
+ * squeeze a window that far.
+ */
+@Composable
+fun FittingVerticalScrollbar(
+    adapter: ScrollbarAdapter,
+    style: ScrollbarStyle,
+    modifier: Modifier = Modifier,
+) {
+    var trackHeight by remember { mutableIntStateOf(0) }
+    Box(modifier.onSizeChanged { trackHeight = it.height }) {
+        if (trackHeight > with(LocalDensity.current) { style.minimalHeight.toPx() }) {
+            VerticalScrollbar(
+                adapter = adapter,
+                style = style,
+                modifier = Modifier.fillMaxHeight(),
+            )
+        }
     }
 }
 
