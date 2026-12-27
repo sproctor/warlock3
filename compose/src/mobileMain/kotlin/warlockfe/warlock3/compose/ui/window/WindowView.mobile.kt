@@ -34,9 +34,9 @@ import androidx.compose.ui.unit.dp
 import co.touchlab.kermit.Logger
 import io.github.oikvpqya.compose.fastscroller.ThumbStyle
 import io.github.oikvpqya.compose.fastscroller.TrackStyle
-import io.github.oikvpqya.compose.fastscroller.VerticalScrollbar
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
+import warlockfe.warlock3.compose.components.FittingVerticalScrollbar
 import warlockfe.warlock3.compose.components.ScrollableColumn
 import warlockfe.warlock3.compose.components.defaultScrollbarStyle
 import warlockfe.warlock3.compose.generated.resources.Res
@@ -133,15 +133,15 @@ actual fun WindowView(
             // logic the desktop scrollbar uses) so the drag handle's length stays stable instead of
             // jumping when lines wrap to different heights, which is what the stock lazy-list adapter's
             // visible-average estimate causes.
-            // TODO: migrate to Modifier.scrollIndicator once foundation ships ScrollIndicatorFactory +
-            // the scrollIndicator modifier (absent in foundation 1.11.2; only the read-only
-            // ScrollIndicatorState exists). It would need a custom ScrollIndicatorState wrapping this
-            // model (Double -> Int) and is draw-only, so keep fastscroller for the drag-to-scroll thumb.
+            // TODO: migrate to material3's Modifier.interactiveScrollbar (draggable thumb, pressable track)
+            // once Compose Multiplatform 1.14 is stable; 1.13 does not have it. It needs a
+            // ScrollIndicatorState wrapping this model (Double -> Int), and reports drags as a fraction of
+            // the scroll range, to hand to the model's scrollTo. That retires fastscroller.
             Box(Modifier.fillMaxSize()) {
                 content()
                 val adapter = remember(heightModel) { MeasuredScrollbarAdapter(heightModel) }
                 val scrollbar = scrollbarSkinColors
-                VerticalScrollbar(
+                FittingVerticalScrollbar(
                     adapter = adapter,
                     // Same skin colors the desktop scrollbar uses (gutter track + thumb).
                     style =
