@@ -243,6 +243,95 @@ class LuaScriptInstanceTest {
         }
     }
 
+    /** Runs [script], which must echo "running" and then never end by itself, and stops it. */
+    private fun assertCanBeStopped(script: String) {
+        val client = FakeWarlockClient()
+        val instance = createInstance(script)
+        val ended = CompletableDeferred<Unit>()
+        runBlocking {
+            instance.start(client, "", onStop = { ended.complete(Unit) }, commandHandler = { client.sendCommand(it) })
+            withTimeout(10.seconds) {
+                while (!client.printedText().contains("running")) delay(20.milliseconds)
+            }
+            delay(100.milliseconds)
+            instance.stop()
+            // The status says stopped at once; it is onStop that says the script has really ended.
+            withTimeout(10.seconds) { ended.await() }
+        }
+        assertFalse(client.printedText().any { it.contains("Script error") }, client.printedText().toString())
+    }
+
+    @Test
+    fun aScriptThatCatchesErrorsCanBeStopped() = assertCanBeStopped(neverEnding("pcall(spin)"))
+
+    @Test
+    fun aScriptThatHandlesErrorsCanBeStopped() = assertCanBeStopped(neverEnding("xpcall(spin, spin)"))
+
+    @Test
+    fun aScriptInACoroutineCanBeStopped() = assertCanBeStopped(neverEnding("coroutine.resume(coroutine.create(spin))"))
+
+    @Test
+    fun aScriptInAWrappedCoroutineCanBeStopped() = assertCanBeStopped(neverEnding("pcall(coroutine.wrap(spin))"))
+
+    @Test
+    fun aScriptInAChunkReaderCanBeStopped() = assertCanBeStopped(neverEnding("load(spin)"))
+
+    /** Repeats [call], in which `spin` stays busy until it is stopped. */
+    private fun neverEnding(call: String) =
+        """
+        local function spin() while true do end end
+        echo("running")
+        while true do $call end
+        """.trimIndent()
+
+    @Test
+    fun exitInsideAProtectedCallEndsTheScript() {
+        val client = runScript("pcall(exit) echo(\"after\")")
+        assertFalse(client.printedText().contains("after"))
+    }
+
+    @Test
+    fun protectedCallsAndCoroutinesStillWork() {
+        val client =
+            runScript(
+                """
+                echo(table.concat({ select(2, pcall(function(...) return ... end, 1, 2)) }, ","))
+                echo(tostring(select("#", pcall(function() return nil, nil end))))
+                local ok, err = pcall(error, "boom")
+                echo(tostring(ok) .. " " .. err)
+                echo(select(2, xpcall(function(a) error(a, 0) end, function(e) return "handled " .. e end, "bang")))
+                local gen = coroutine.wrap(function(a) local b = coroutine.yield(a + 1) return b * 2 end)
+                echo(gen(1) .. " " .. gen(5))
+                local co = coroutine.create(function() pcall(coroutine.yield, "yielded") error("inside", 0) end)
+                echo(select(2, coroutine.resume(co)))
+                echo(select(2, coroutine.resume(co)))
+                echo(select(2, pcall(coroutine.wrap(function() error("wrapped", 0) end))))
+                """.trimIndent(),
+            )
+        assertEquals(
+            listOf("1,2", "3", "false boom", "handled bang", "2 10", "yielded", "inside", "wrapped"),
+            client.printedText(),
+        )
+    }
+
+    @Test
+    fun loadRunsTextButNotBytecode() {
+        val client =
+            runScript(
+                """
+                x = 1
+                echo(load("return x")() .. load("return x", "=c", "t", { x = 2 })() .. load("return x", "=c", "bt")())
+                echo(tostring(pcall(load("return x", "=c", "t", nil))))
+                echo(tostring(load("return +")))
+                local code = string.dump(function() return 42 end)
+                echo(tostring(load(code)) .. tostring(load(code, "=c", "b")) .. tostring(load(code, "=c", "bt")))
+                local sent = false
+                echo(tostring(load(function() if not sent then sent = true return code end end)))
+                """.trimIndent(),
+            )
+        assertEquals(listOf("121", "false", "nil", "nilnilnil", "nil"), client.printedText())
+    }
+
     @Test
     fun suspendPausesExecutionUntilResume() {
         val client = FakeWarlockClient()

@@ -65,7 +65,7 @@ data class SettingsProblem(
  * with defaults does not.
  *
  * Only the startup read throws. On the write path there is no longer a launch to abort, so those
- * reads keep their older log-and-continue behavior.
+ * reads log the failure and carry on with the settings already in memory.
  */
 class SettingsUnreadableException(
     val problem: SettingsProblem,

@@ -148,6 +148,62 @@ class UnreadableConfigTest {
             Unit
         }
 
+    private fun read(path: Path) = fs.source(path).buffered().use { it.readByteArray().decodeToString() }
+
+    /** A store that has loaded one highlight, whose file then gets a typo in it by hand. */
+    private suspend fun storeWithATypo(path: Path): CharacterConfigStore {
+        write(path, "# my kobolds\n[[highlights]]\nid = \"1\"\npattern = \"kobold\"\n")
+        val store = CharacterConfigStore(dir.toString(), fs).also { it.load() }
+        write(path, read(path) + "\n[[highlights\npattern = \"goblin\"\n")
+        return store
+    }
+
+    @Test
+    fun savingOverAFileWithATypoKeepsBothVersions() =
+        runBlocking {
+            val path = highlightsFor("global")
+            val store = storeWithATypo(path)
+            val broken = read(path)
+
+            store.mutate("global") { it.copy(highlights = it.highlights + HighlightConfig(id = "2", pattern = "troll")) }
+
+            // The save builds on the highlights that were loaded, not on an empty list.
+            val saved = CharacterConfigStore(dir.toString(), fs).also { it.load() }
+            assertEquals(listOf("kobold", "troll"), saved.current("global").highlights.map { it.pattern })
+            assertContains(read(path), "# my kobolds")
+            // And what was typed by hand is still there to be fixed.
+            assertEquals(broken, read(Path(path.parent!!, "highlights.toml.unreadable")))
+        }
+
+    @Test
+    fun aSecondTypoDoesNotReplaceTheFirstOneSetAside() =
+        runBlocking {
+            val path = highlightsFor("global")
+            val store = storeWithATypo(path)
+            val first = read(path)
+            store.mutate("global") { it.copy(highlights = emptyList()) }
+            write(path, "second typo [[")
+
+            store.mutate("global") { it.copy(highlights = listOf(HighlightConfig(id = "2", pattern = "troll"))) }
+
+            assertEquals(first, read(Path(path.parent!!, "highlights.toml.unreadable")))
+            assertEquals("second typo [[", read(Path(path.parent!!, "highlights.toml.unreadable2")))
+        }
+
+    @Test
+    fun savingSomethingElseLeavesTheFileWithATypoAlone() =
+        runBlocking {
+            val path = highlightsFor("global")
+            val store = storeWithATypo(path)
+            val broken = read(path)
+
+            store.mutate("global") { it.copy(variables = mapOf("target" to "kobold")) }
+
+            assertEquals(broken, read(path))
+            assertEquals(listOf("kobold"), store.current("global").highlights.map { it.pattern })
+            assertEquals(setOf("highlights.toml", "variables.toml"), fs.list(path.parent!!).map { it.name }.toSet())
+        }
+
     @Test
     fun aMissingFileIsStillJustAFreshInstall() =
         runBlocking {

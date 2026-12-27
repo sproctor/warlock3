@@ -651,6 +651,78 @@ private val WARLOCK_BOOTSTRAP =
     __checkStatus = nil
     __keepAlive = nil
 
+    -- Stopping a script raises an error in it, which must reach the top. Everything that catches
+    -- errors is wrapped to raise it again, or a script that carries on after any error could
+    -- never be stopped.
+    local rawPcall, rawXpcall, rawLoad = pcall, xpcall, load
+    local rawResume, rawCreate, rawClose = coroutine.resume, coroutine.create, coroutine.close
+    local status, find, sethook = coroutine.status, string.find, debug.sethook
+
+    local function passStop(ok, ...)
+        if not ok then
+            checkStatus()
+        end
+        return ok, ...
+    end
+
+    function pcall(...)
+        return passStop(rawPcall(...))
+    end
+
+    function xpcall(f, handler, ...)
+        local function handle(...)
+            -- The watchdog does not run in here, so a stopped script does not get to run its handler.
+            if not rawPcall(checkStatus) then
+                return ...
+            end
+            return handler(...)
+        end
+        return passStop(rawXpcall(f, handle, ...))
+    end
+
+    local function resume(...)
+        return passStop(rawResume(...))
+    end
+    coroutine.resume = resume
+
+    function coroutine.close(...)
+        return passStop(rawClose(...))
+    end
+
+    -- A hook covers one coroutine, so each needs the watchdog of its own.
+    local function create(f)
+        local co = rawCreate(f)
+        sethook(co, checkStatus, "", 10000)
+        return co
+    end
+    coroutine.create = create
+
+    function coroutine.wrap(f)
+        local co = create(f)
+        local function results(ok, ...)
+            if not ok then
+                if status(co) == "dead" then
+                    rawClose(co)
+                end
+                error((...), 0)
+            end
+            return ...
+        end
+        return function(...)
+            return results(resume(co, ...))
+        end
+    end
+
+    -- Text only: the interpreter does not verify bytecode, so a crafted chunk could corrupt memory.
+    function load(chunk, name, mode, ...)
+        if mode ~= nil and not find(mode, "t", 1, true) then
+            return nil, "loading bytecode is not allowed"
+        end
+        -- The environment is passed on only if given: an explicit nil is not the same as none.
+        -- A chunk function that fails has its error returned, so that is a catch too.
+        return passStop(rawLoad(chunk, name, "t", ...))
+    end
+
     -- Kept here so a script that reassigns these globals cannot break the dispatchers.
     local load, ipairs, pcall, error, type = load, ipairs, pcall, error, type
     local lower, sub, match = string.lower, string.sub, string.match
@@ -811,7 +883,7 @@ private val WARLOCK_BOOTSTRAP =
 
     -- Watchdog: surface stop/suspend even in scripts that never call a binding (the same job
     -- Rhino's instruction observer did). Installed via debug, which is then removed.
-    debug.sethook(checkStatus, "", 10000)
+    sethook(checkStatus, "", 10000)
     debug = nil
 
     -- The base library can read files; keep scripts inside the client sandbox.
