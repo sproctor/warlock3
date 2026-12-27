@@ -5,6 +5,7 @@ import warlockfe.warlock3.core.client.ObjectiveTask
 import warlockfe.warlock3.core.client.RoomMeta
 import warlockfe.warlock3.core.client.RoomWeather
 import warlockfe.warlock3.wrayth.protocol.WraythCreatureStatusEvent
+import warlockfe.warlock3.wrayth.protocol.WraythDataReceivedEvent
 import warlockfe.warlock3.wrayth.protocol.WraythEvent
 import warlockfe.warlock3.wrayth.protocol.WraythNavEvent
 import warlockfe.warlock3.wrayth.protocol.WraythObjectiveChildEvent
@@ -15,6 +16,7 @@ import warlockfe.warlock3.wrayth.protocol.WraythProtocolHandler
 import warlockfe.warlock3.wrayth.protocol.WraythPulseEvent
 import warlockfe.warlock3.wrayth.protocol.WraythRoomMetaEvent
 import warlockfe.warlock3.wrayth.protocol.WraythUnhandledTagEvent
+import warlockfe.warlock3.wrayth.protocol.WraythWorldEventEvent
 import warlockfe.warlock3.wrayth.util.ObjectiveBuilder
 import warlockfe.warlock3.wrayth.util.applyObjectives
 import kotlin.test.Test
@@ -220,5 +222,39 @@ class WraythGameStateTagTests {
         assertEquals(listOf(quest), applyObjectives(listOf(quest), "patch-group", listOf(taskLine)))
         assertEquals(listOf(quest), applyObjectives(listOf(quest), "patch-objective", listOf(taskLine)))
         assertEquals(emptyList(), applyObjectives(listOf(quest), "full-refresh", listOf(taskLine)))
+    }
+
+    @Test
+    fun worldEvent() {
+        assertEquals(
+            listOf(
+                WraythWorldEventEvent(
+                    realm = "Ebon Gate Festival",
+                    message = "Tonight's game is postponed.",
+                    expiresInMinutes = 2144,
+                ),
+            ),
+            WraythProtocolHandler()
+                .parseLine(
+                    "<worldEvent realm=\"Ebon Gate Festival\" expires=\"2144\" time=\"1792626372\">" +
+                        "Tonight's game is postponed.</worldEvent>",
+                ).filter { it is WraythWorldEventEvent || it is WraythDataReceivedEvent },
+        )
+    }
+
+    @Test
+    fun aWorldEventWithNoTimeLeftOrNoMessageIsIgnored() {
+        listOf(
+            "<worldEvent realm=\"Landing\">A notice</worldEvent>",
+            "<worldEvent realm=\"Landing\" expires=\"0\">A notice</worldEvent>",
+            "<worldEvent realm=\"Landing\" expires=\"5\"> </worldEvent>",
+            "<worldEvent realm=\"Landing\" expires=\"5\"/>",
+        ).forEach { line ->
+            assertEquals(
+                emptyList(),
+                WraythProtocolHandler().parseLine(line).filter { it is WraythWorldEventEvent || it is WraythDataReceivedEvent },
+                line,
+            )
+        }
     }
 }

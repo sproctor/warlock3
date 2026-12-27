@@ -130,6 +130,7 @@ import warlockfe.warlock3.wrayth.protocol.WraythStyleEvent
 import warlockfe.warlock3.wrayth.protocol.WraythTimeEvent
 import warlockfe.warlock3.wrayth.protocol.WraythUnhandledTagEvent
 import warlockfe.warlock3.wrayth.protocol.WraythUpdateVerbsEvent
+import warlockfe.warlock3.wrayth.protocol.WraythWorldEventEvent
 import warlockfe.warlock3.wrayth.util.CmdDefinition
 import warlockfe.warlock3.wrayth.util.CommandListStore
 import warlockfe.warlock3.wrayth.util.ObjectiveBuilder
@@ -143,11 +144,15 @@ import kotlin.math.max
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 
 private val baseUri = Uri.parse("https://www.play.net/")
+
+/** The game's own name for its World Events window. */
+private const val WORLD_EVENTS_WINDOW = "worldEvents"
 
 class WraythClient(
     private val characterRepository: CharacterRepository,
@@ -224,6 +229,9 @@ class WraythClient(
     override val lastPulse = _lastPulse.asStateFlow()
 
     private var timersWindowOpened = false
+
+    // How many world events have been shown, to name each one's line.
+    private var worldEventCount = 0
 
     private val _objectives = MutableStateFlow<List<Objective>>(emptyList())
     override val objectives = _objectives.asStateFlow()
@@ -566,6 +574,7 @@ class WraythClient(
                 // place before the first pulse comes, up to a minute or so in.
                 if (event.instance?.startsWith("GS") == true) {
                     openTimersWindow()
+                    announceWorldEventsWindow()
                 }
 
                 // We don't actually handle server settings
@@ -711,6 +720,10 @@ class WraythClient(
                         maxSeconds = event.maxSeconds,
                     )
                 openTimersWindow()
+            }
+
+            is WraythWorldEventEvent -> {
+                showWorldEvent(event)
             }
 
             is WraythCreatureStatusEvent -> {
@@ -1323,6 +1336,49 @@ class WraythClient(
                     // Past two pulses' time neither row changes any more.
                 } while (sincePulse <= (pulse.minSeconds * 2).seconds)
             }
+    }
+
+    /**
+     * Describes the World Events window as the game does. The game only declares it when it has an
+     * event to send, and a saved layout can restore it at a login that has none.
+     */
+    private suspend fun announceWorldEventsWindow() {
+        if (WORLD_EVENTS_WINDOW in windows) return
+        addWindow(
+            WraythStreamWindow(
+                name = WORLD_EVENTS_WINDOW,
+                title = "World Events",
+                subtitle = null,
+                ifClosed = null,
+                styleIfClosed = null,
+                timestamp = false,
+                location = "center",
+            ),
+        )
+    }
+
+    /** Lists the event in the World Events window until it expires, opening the window for it. */
+    private suspend fun showWorldEvent(event: WraythWorldEventEvent) {
+        announceWorldEventsWindow()
+        val message = StyledString(event.message)
+        val text = if (event.realm.isBlank()) message else StyledString("${event.realm}: ", WarlockStyle.Bold) + message
+        // The line is a component of its own, so that emptying it takes the line out of the window
+        // and leaves the others alone. Its content goes first: the line is rendered as it is added.
+        val stream = getStream(WORLD_EVENTS_WINDOW)
+        val component = "worldEvent${worldEventCount++}"
+        stream.updateComponent(component, text)
+        stream.appendLine(
+            text = StyledString(persistentListOf(StyledStringVariable(name = component, styles = persistentListOf()))),
+            ignoreWhenBlank = true,
+        )
+        if (streamLineFeed.isWatched(stream.id)) {
+            streamLineFeed.send(ClientTextEvent(text.toText(), stream.id))
+        }
+        notifyListeners(ClientOpenWindowEvent(name = WORLD_EVENTS_WINDOW))
+        scope.launch {
+            delay(event.expiresInMinutes.minutes)
+            stream.updateComponent(component, StyledString())
+        }
     }
 
     override fun getComponents(): Map<String, StyledString> = components

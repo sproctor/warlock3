@@ -71,6 +71,7 @@ import warlockfe.warlock3.wrayth.protocol.elements.StreamWindowHandler
 import warlockfe.warlock3.wrayth.protocol.elements.StyleHandler
 import warlockfe.warlock3.wrayth.protocol.elements.UpDownEditBoxHandler
 import warlockfe.warlock3.wrayth.protocol.elements.UpdateVerbsHandler
+import warlockfe.warlock3.wrayth.protocol.elements.WorldEventHandler
 
 // How many distinct unknown tag names one connection will report before giving up on them. Sized
 // well above the whole known protocol so a real vocabulary can never reach it.
@@ -195,6 +196,7 @@ class WraythProtocolHandler {
             "style" to StyleHandler(),
             "task" to ObjectiveChildHandler(),
             "updateverbs" to UpdateVerbsHandler(),
+            "worldEvent" to WorldEventHandler(),
             // Tags the game sends that carry nothing we use. Registered so the warning above
             // stays meaningful: anything that reaches it is genuinely new, or misspelled. Every
             // name here was taken from captured DR/DRT/GS4 sessions.

@@ -134,6 +134,11 @@ down to the soonest its pulse can come (46 seconds after the last by default) an
 until a pulse comes, however late. The other counts down twice that and then reads "Waiting", since the
 pulse before its own has been missed. Both read "Waiting" before the first pulse and after a disconnect.
 
+**The World Events window** is a text stream window, docked above MAIN until the user moves it, that lists
+GemStone's world event notices (`<worldEvent>`), one line each: the realm in bold, then the message. A line
+goes away when its notice expires. The window opens when a notice arrives, which is usually at login, and
+once closed stays closed like any other window. The notices never appear in MAIN.
+
 ### 4.3 Text stream window behavior
 
 This is where most reading happens, so its behaviors matter:

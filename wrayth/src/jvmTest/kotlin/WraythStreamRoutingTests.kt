@@ -293,6 +293,14 @@ internal class RecordingWindowRegistry : WindowRegistry {
 
     fun lines(stream: String): List<String> = streams[stream]?.lines?.toList() ?: emptyList()
 
+    /** The stream's lines as a window shows them: components filled in, and blank lines left out. */
+    fun shownLines(stream: String): List<String> {
+        val components = streams[stream]?.components.orEmpty()
+        return lines(stream)
+            .map { line -> components.entries.fold(line) { text, (name, value) -> text.replace("%$name%", value.toText()) } }
+            .filter { it.isNotBlank() }
+    }
+
     override val presets: StateFlow<Map<String, StyleLayer>> = MutableStateFlow(emptyMap())
     override val baseStyle: StateFlow<ResolvedStyle> = MutableStateFlow(ResolvedStyle())
     override val colorPalette: StateFlow<Map<String, WarlockColor>> = MutableStateFlow(emptyMap())
@@ -339,6 +347,7 @@ internal class RecordingStream(
     override val id: String,
 ) : TextStream {
     val lines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+    val components = ConcurrentHashMap<String, StyledString>()
 
     override suspend fun appendPartial(
         text: StyledString,
@@ -362,7 +371,9 @@ internal class RecordingStream(
     override suspend fun updateComponent(
         name: String,
         value: StyledString,
-    ) = Unit
+    ) {
+        components[name] = value
+    }
 
     override suspend fun appendResource(url: String) = Unit
 
