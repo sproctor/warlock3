@@ -4,14 +4,8 @@ import io.sentry.KeyValueCollectionBehavior
 import io.sentry.kotlin.multiplatform.Sentry
 import io.sentry.kotlin.multiplatform.SentryPlatformOptions
 import warlockfe.warlock3.compose.crash.CrashReporter
+import warlockfe.warlock3.compose.crash.SENTRY_DSN
 import java.io.StringWriter
-
-/**
- * The one Sentry project all three platforms report into. Kept here rather than in the app modules
- * so desktop, Android, and iOS cannot drift apart on DSN or release format.
- */
-private const val SENTRY_DSN =
-    "https://06169c08bd931ba4308dab95573400e2@o4508437273378816.ingest.us.sentry.io/4508437322727424"
 
 /**
  * Crash reporting through Sentry. [platform] is one of "desktop", "android", or "ios"; it becomes the
@@ -20,15 +14,18 @@ private const val SENTRY_DSN =
  *
  * Whether it starts at all is the user's choice (see [warlockfe.warlock3.compose.crash.CrashReporting]).
  * [isRelease] is the build's: a dev/debug build reporting from someone's working tree is noise, so
- * when it is false [start] does nothing.
+ * when it is false [start] does nothing. Nor does it in a build with no [SENTRY_DSN], which is any
+ * build but our own releases.
  */
 class SentryCrashReporter(
     private val platform: String,
     private val version: String,
-    private val isRelease: Boolean,
+    isRelease: Boolean,
 ) : CrashReporter {
+    private val enabled = isRelease && SENTRY_DSN.isNotEmpty()
+
     override fun start(onReport: (eventId: String, json: String) -> Unit) {
-        if (!isRelease) return
+        if (!enabled) return
         // The platform options rather than the multiplatform ones, because only these hand
         // beforeSend the whole event, stack trace included, and the serializer that turns it into
         // what is actually sent.
@@ -71,7 +68,7 @@ class SentryCrashReporter(
     }
 
     override fun stop() {
-        if (!isRelease) return
+        if (!enabled) return
         Sentry.close()
     }
 }

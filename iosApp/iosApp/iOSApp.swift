@@ -26,15 +26,20 @@ struct iOSApp: App {
 /// links the iOS test binary. Using the Cocoa SDK directly keeps `./gradlew check` working.
 /// Its crash handler is process-wide, so Kotlin/Native crashes are still reported.
 ///
-/// Keep the DSN and the release format in step with SentryCrashReporter.kt, which does the same job
+/// The DSN comes from Kotlin, which gets it from the build. It is empty in any build but our own
+/// releases, and then nothing is reported.
+///
+/// Keep the release format in step with SentryCrashReporter.kt, which does the same job
 /// for desktop and Android.
 class CocoaCrashReporter: NSObject, CrashReporter {
     func start(onReport: @escaping (String, String) -> Void) {
         // Debug builds never report: reports from someone's working tree are noise.
         #if !DEBUG
+        let dsn = IosAppContainerProvider.shared.sentryDsn
+        if dsn.isEmpty { return }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         SentrySDK.start { options in
-            options.dsn = "https://06169c08bd931ba4308dab95573400e2@o4508437273378816.ingest.us.sentry.io/4508437322727424"
+            options.dsn = dsn
             options.releaseName = "ios@\(version ?? "unknown")"
             options.sendDefaultPii = false
             // Keep a copy of what is sent, so the user can see it in the app.
