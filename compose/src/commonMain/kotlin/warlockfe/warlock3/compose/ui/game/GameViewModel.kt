@@ -1134,8 +1134,7 @@ class GameViewModel(
                 entryTextState.clearText()
                 updateHistory(line)
                 historyPosition = 0
-                val aliasedLine = applyAliases(line)
-                commandHandler(aliasedLine)
+                commandHandler(line)
                 onEntryCleared()
             }
 

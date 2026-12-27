@@ -1,5 +1,9 @@
 package warlockfe.warlock3.compose.ui.game
 
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.room3.Room
 import kotlinx.collections.immutable.persistentHashSetOf
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,7 +31,9 @@ import warlockfe.warlock3.core.client.StreamLineFeed
 import warlockfe.warlock3.core.client.WarlockClient
 import warlockfe.warlock3.core.client.WarlockMenuData
 import warlockfe.warlock3.core.compass.Direction
+import warlockfe.warlock3.core.macro.MacroKeyCombo
 import warlockfe.warlock3.core.prefs.PrefsDatabase
+import warlockfe.warlock3.core.prefs.models.AliasEntity
 import warlockfe.warlock3.core.text.StyledString
 import warlockfe.warlock3.core.util.SoundPlayer
 import warlockfe.warlock3.core.util.WarlockDirs
@@ -47,6 +53,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 /**
  * The game screen has to hear what the server sends the moment it is connected. The client's
@@ -111,7 +118,12 @@ class GameViewModelClientEventsTest {
 
         override fun disconnect() = Unit
 
-        override suspend fun sendCommand(line: String) = SendCommandType.COMMAND
+        val sent = mutableListOf<String>()
+
+        override suspend fun sendCommand(line: String): SendCommandType {
+            sent += line
+            return SendCommandType.COMMAND
+        }
 
         override suspend fun sendCommandDirect(command: String) = Unit
 
@@ -235,5 +247,38 @@ class GameViewModelClientEventsTest {
             assertSame(failure, thrown)
             assertTrue(client.closed)
             assertEquals(GameScreen.Dashboard, gameState.screen)
+        }
+
+    @OptIn(InternalComposeUiApi::class)
+    @Test
+    fun aMacroThatSendsTheEntryAppliesAliasesOnce() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val container = appContainer(StandardTestDispatcher(testScheduler))
+            container.initialize()
+            // What the alias makes still matches it, so applying it twice shows.
+            container.aliasRepository.save(
+                AliasEntity(id = Uuid.random(), characterId = "global", pattern = "^look", replacement = "look at"),
+            )
+            container.macroRepository.put("global", MacroKeyCombo(keyCode = Key.F1.keyCode), "look\\r")
+            val windowRegistry = container.windowRegistryFactory.create()
+            val client = EagerClient(ClientCompassEvent(persistentHashSetOf()), windowRegistry)
+            client.characterId.value = "gs3:bob"
+            val gameState = GameState()
+            container.gameViewModelFactory.connect(
+                client = client,
+                key = "key",
+                windowRegistry = windowRegistry,
+                gameState = gameState,
+            )
+            advanceUntilIdle()
+
+            val viewModel = assertIs<GameScreen.ConnectedGameState>(gameState.screen).viewModel
+            assertTrue(viewModel.handleKeyPress(KeyEvent(Key.F1, KeyEventType.KeyDown)))
+            advanceUntilIdle()
+
+            assertEquals(listOf("look at"), client.sent)
+            viewModel.close()
+            advanceUntilIdle()
         }
 }
