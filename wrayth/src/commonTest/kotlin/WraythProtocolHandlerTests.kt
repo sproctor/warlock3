@@ -585,4 +585,13 @@ class WraythProtocolHandlerTests {
             events.filterIsInstance<WraythDialogObjectEvent>().map { it.data.id },
         )
     }
+
+    @Test
+    fun aTagClosedOverAnUnclosedOneEndsOnce() {
+        val events = WraythProtocolHandler().parseLine("<d cmd=\"look\">foo<b>bar</d> tail")
+
+        assertEquals(1, events.filterIsInstance<WraythActionEvent>().size)
+        // The link is over, so what follows it is plain text again.
+        assertEquals(listOf(" tail"), events.filterIsInstance<WraythDataReceivedEvent>().map { it.text })
+    }
 }

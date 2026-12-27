@@ -92,9 +92,9 @@ class CharacterConfigStore(
         val loaded = mutableMapOf<String, CharacterConfig>()
         for (dir in listCharacterDirs()) {
             val characterId = characterIdFromDir(dir)
-            val (config, sectionTemplates) = readCharacterDir(dir, characterId, failOnUnreadable = true)
-            loaded[characterId] = config
-            templates[characterId] = sectionTemplates.toMutableMap()
+            val files = readCharacterDir(dir, characterId)
+            loaded[characterId] = files.config
+            templates[characterId] = files.templates
         }
         // Normalize each config (fill missing ids, fold the legacy "default" preset into the base
         // style), persisting only the sections that actually changed.
@@ -178,15 +178,17 @@ class CharacterConfigStore(
                 // Read-modify-write against the current on-disk files so a concurrent write from another
                 // app instance isn't clobbered: re-read inside the lock, apply the transform to that,
                 // then persist only the sections that changed.
-                val (onDisk, sectionTemplates) = readCharacterDir(dir, characterId)
-                templates[characterId] = sectionTemplates.toMutableMap()
-                val base = onDisk.copy(character = characterId)
+                val onDisk = readCharacterDir(dir, characterId, lastRead = current(characterId))
+                // A section we could not read keeps its value from memory, so also its comments.
+                val lastTemplates = templates[characterId].orEmpty().filterKeys { it in onDisk.unreadable }
+                templates[characterId] = onDisk.templates.apply { putAll(lastTemplates) }
+                val base = onDisk.config.copy(character = characterId)
                 val updated = transform(base).copy(character = characterId)
                 state.value = state.value + (characterId to updated)
                 for (section in Section.entries) {
-                    if (section.get(base) != section.get(updated)) {
-                        persistSection(characterId, dir, section, updated)
-                    }
+                    if (section.get(base) == section.get(updated)) continue
+                    if (section in onDisk.unreadable && !setAside(Path(dir, section.fileName))) continue
+                    persistSection(characterId, dir, section, updated)
                 }
             }
         }
@@ -298,59 +300,87 @@ class CharacterConfigStore(
     // --- per-section read/write ---
 
     /**
-     * Every section file the character's directory holds. [failOnUnreadable] is what the startup
-     * read passes: a file that is there but cannot be read must not be mistaken for one that is not
-     * there, because that reads as a character with no highlights and the next save writes that
-     * emptiness over them (see [SettingsUnreadableException]). The write path has no launch left to
-     * abort, so it keeps the older log-and-carry-on behavior.
+     * Every section file the character's directory holds.
+     *
+     * A file that is there but cannot be read must not be mistaken for one that is not there,
+     * because that reads as a character with no highlights and the next save writes that emptiness
+     * over them (see [SettingsUnreadableException]). At startup, when there is no [lastRead], it
+     * stops the launch. Later there is no launch left to abort, so the section keeps the value it
+     * has in [lastRead] and is listed in [CharacterFiles.unreadable].
      */
     private fun readCharacterDir(
         dir: Path,
         characterId: String,
-        failOnUnreadable: Boolean = false,
-    ): Pair<CharacterConfig, Map<Section, TomlTable>> {
-        var config = CharacterConfig(character = characterId)
+        lastRead: CharacterConfig? = null,
+    ): CharacterFiles {
+        var config = lastRead ?: CharacterConfig(character = characterId)
         val sectionTemplates = mutableMapOf<Section, TomlTable>()
+        val unreadable = mutableSetOf<Section>()
         // Listed once, and used to decide which sections are there: stat'ing each file cannot tell
         // a missing one from one in a directory we may not search (see [entryNames]). A directory
-        // that is there but unlistable is the character's settings, not the absence of them, so at
-        // startup it stops the launch the same way an unreadable section file does.
+        // that is there but unlistable is the character's settings, not the absence of them, so it
+        // is treated the same way as an unreadable section file.
         val present =
-            runCatching { fileSystem.entryNames(dir, failOnUnreadable) }
-                .getOrElse {
+            try {
+                fileSystem.entryNames(dir, failOnUnreadable = true)
+            } catch (e: Exception) {
+                if (lastRead == null) {
                     throw SettingsUnreadableException(
                         SettingsProblem.unreadable(
                             what = "the settings folder for $characterId",
+                            reason = e.describeForUser(),
+                            settingsLocation = dir.toString(),
+                        ),
+                    )
+                }
+                Logger.e(e) { "Failed to list config directory $dir; keeping the settings already loaded" }
+                return CharacterFiles(config, sectionTemplates, unreadable = Section.entries.toSet())
+            }
+        for (section in Section.entries) {
+            val path = Path(dir, section.fileName)
+            if (section.fileName !in present) {
+                config = section.clear(config)
+                continue
+            }
+            runCatching {
+                val text = fileSystem.source(path).buffered().use { it.readString() }
+                val element = toml.parseToTomlTable(text)
+                element to section.decodeInto(toml, element, config)
+            }.onSuccess { (element, decoded) ->
+                sectionTemplates[section] = element
+                config = decoded
+            }.onFailure {
+                if (lastRead == null) {
+                    throw SettingsUnreadableException(
+                        SettingsProblem.unreadable(
+                            what = "${section.fileName} for $characterId",
                             reason = it.describeForUser(),
                             settingsLocation = dir.toString(),
                         ),
                     )
                 }
-        for (section in Section.entries) {
-            val path = Path(dir, section.fileName)
-            if (section.fileName !in present) continue
-            val read =
-                runCatching {
-                    val text = fileSystem.source(path).buffered().use { it.readString() }
-                    val element = toml.parseToTomlTable(text)
-                    element to section.decodeInto(toml, element, config)
-                }.onFailure {
-                    if (failOnUnreadable) {
-                        throw SettingsUnreadableException(
-                            SettingsProblem.unreadable(
-                                what = "${section.fileName} for $characterId",
-                                reason = it.describeForUser(),
-                                settingsLocation = dir.toString(),
-                            ),
-                        )
-                    }
-                    Logger.e(it) { "Failed to read config file $path; ignoring it" }
-                }.getOrNull() ?: continue
-            sectionTemplates[section] = read.first
-            config = read.second
+                Logger.e(it) { "Failed to read config file $path; keeping the settings already loaded" }
+                unreadable += section
+            }
         }
-        return config.clampFontWeights() to sectionTemplates
+        return CharacterFiles(config.clampFontWeights(), sectionTemplates, unreadable)
     }
+
+    /**
+     * Moves a section file we could not read out of the way of the one about to be saved in its
+     * place, so what the user wrote in it is still there to be fixed. Returns false if it could not
+     * be moved, in which case it must not be written over.
+     */
+    private fun setAside(file: Path): Boolean =
+        runCatching {
+            val taken = fileSystem.entryNames(checkNotNull(file.parent), failOnUnreadable = true)
+            val name = "${file.name}.unreadable"
+            val free = if (name !in taken) name else generateSequence(2) { it + 1 }.map { "$name$it" }.first { it !in taken }
+            fileSystem.atomicMove(file, Path(checkNotNull(file.parent), free))
+            Logger.w { "Kept the unreadable $file as $free" }
+        }.onFailure {
+            Logger.e(it) { "Failed to set aside the unreadable $file; not saving over it" }
+        }.isSuccess
 
     private fun persistSection(
         characterId: String,
@@ -394,6 +424,14 @@ class CharacterConfigStore(
             else -> true
         }
 }
+
+/** What [CharacterConfigStore] found in a character's directory. */
+private class CharacterFiles(
+    val config: CharacterConfig,
+    val templates: MutableMap<Section, TomlTable>,
+    /** The sections whose files are there but could not be read, so [config] lacks what is in them. */
+    val unreadable: Set<Section>,
+)
 
 // The per-section file contents. The file name already names the section, but each is wrapped in a
 // single-key table so the TOML root is always a table (settings.toml uses CharacterSettingsConfig

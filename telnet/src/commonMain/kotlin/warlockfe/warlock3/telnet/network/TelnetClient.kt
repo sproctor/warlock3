@@ -498,11 +498,16 @@ class TelnetClient(
 
     override suspend fun sendCommandDirect(command: String) {
         withContext(writeContext) {
+            // Read before the write: the server's answer to a password usually ends the hiding.
+            val hidden = serverEcho
             try {
-                logger.d { "Writing command: $command" }
+                logger.d { if (hidden) "Writing hidden input" else "Writing command: $command" }
                 socket.write("$command\r\n".encodeToByteArray())
-                logSimple { ">$command" }
-                logComplete { ">$command" }
+                // What the server asked us not to show is a password, so it stays out of the logs too.
+                if (!hidden) {
+                    logSimple { ">$command" }
+                    logComplete { ">$command" }
+                }
             } catch (e: IOException) {
                 print(StyledString("Could not send command: ${e.message}", WarlockStyle.Error))
             }
