@@ -306,6 +306,39 @@ class SelectionRowPinsTest {
             assertEquals(emptyList(), s.failures)
         }
 
+    /** Another button going down does not end the drag, so it must not let go of the drag's anchor. */
+    @Test
+    fun anotherButtonPressedDuringADragLeavesItsAnchorPinned() =
+        scene { s ->
+            s.pointer(PointerEventType.Press, Offset(1f, BLANK_ROW * ROW_HEIGHT + 10f))
+            s.pointer(PointerEventType.Move, Offset(1f, 130f))
+            s.scrollBy(1500f)
+            s.pointer(
+                PointerEventType.Press,
+                Offset(1f, 130f),
+                buttons = PointerButtons(isPrimaryPressed = true, isTertiaryPressed = true),
+            )
+            assertTrue(BLANK_ROW.toLong() in s.composed, "the anchor row should still be composed")
+            s.pointer(PointerEventType.Move, Offset(1f, 150f))
+            assertEquals(emptyList(), s.failures)
+        }
+
+    /**
+     * Compose tells a row's text when it stops being placed, but not when a row it kept composed is
+     * placed again, so a line scrolled out and back in could not be selected. A press there anchored
+     * in whichever row still could be, in view or not.
+     */
+    @Test
+    fun aRowScrolledOutAndBackInCanStillBeSelected() =
+        scene { s ->
+            s.scrollBy(300f)
+            s.scrollBy(-300f)
+            assertEquals(0, s.firstVisible)
+            val selectable = s.call { s.state.getSelectableTexts().map { it.text } }
+            val visible = (0..9).map { if (it == BLANK_ROW) "" else "line $it" }
+            assertEquals(visible, selectable.take(10))
+        }
+
     @Test
     fun thePinsAreReleasedOnceTheSelectionIsGone() =
         scene { s ->
@@ -406,6 +439,33 @@ class SelectionRowPinsTest {
         pins.releaseAll()
         pins.pinComposedRows()
         assertTrue(3L in pins.pinnedSerials, "the row is pinnable again after a release")
+    }
+
+    @Test
+    fun aDragThatAnchorsAfreshInARetiredRowBackInViewPinsIt() {
+        var visible = setOf(1L)
+        val pins = SelectionRowPins(SelectionState()) { visible }
+        (1L..3L).forEach { pins.rowComposed(it, FakeContainer()) }
+        pins.pinComposedRows()
+        pins.selectionReplaced()
+        assertEquals(setOf(1L, 2L), pins.pinnedSerials)
+
+        visible = setOf(3L)
+        pins.containerDragging = true
+        pins.clearSelection()
+        pins.dragMoved()
+        assertTrue(3L in pins.pinnedSerials)
+    }
+
+    @Test
+    fun withNoTextInViewOrBelowTheLastPinnedRowIsKept() {
+        val pins = SelectionRowPins(SelectionState()) { setOf(9L) }
+        listOf(1L, 2L).forEach { pins.rowComposed(it, FakeContainer()) }
+        pins.pinComposedRows()
+        // Composed since, but maybe not placed, in which case the press anchored in row 2.
+        pins.rowComposed(3L, FakeContainer())
+        pins.selectionReplaced()
+        assertEquals(setOf(2L, 3L), pins.pinnedSerials)
     }
 
     @Test
@@ -586,7 +646,10 @@ class SelectionRowPinsTest {
                                                     .height(ROW_HEIGHT.dp)
                                                     .padding(horizontal = 4.dp),
                                             ) {
-                                                BasicText(text = if (serial == BLANK_ROW.toLong()) "" else "line $serial")
+                                                BasicText(
+                                                    text = if (serial == BLANK_ROW.toLong()) "" else "line $serial",
+                                                    modifier = Modifier.staysSelectable(),
+                                                )
                                             }
                                         }
                                     }

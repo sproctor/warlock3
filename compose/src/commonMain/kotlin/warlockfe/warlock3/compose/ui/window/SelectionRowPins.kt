@@ -20,7 +20,16 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.positionChangedIgnoreConsumed
 import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.PinnableContainer
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.UnplacedAwareModifierNode
+import androidx.compose.ui.node.invalidatePlacement
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.Constraints
 import warlockfe.warlock3.compose.util.onEachPointerEvent
 
 /**
@@ -69,7 +78,7 @@ import warlockfe.warlock3.compose.util.onEachPointerEvent
  *
  * Wire it up with [rememberSelectionRowPins], [pinSelectionRows] on the `SelectionContainer`,
  * [trackSelectionDrag] on what fills it, and [PinnedRow] in every lazy row that holds selectable
- * text.
+ * text, with [staysSelectable] on the text.
  */
 internal class SelectionRowPins(
     private val state: SelectionState,
@@ -82,7 +91,8 @@ internal class SelectionRowPins(
      * Rows released by [selectionReplaced] while still composed. A pinned row stays composed, and
      * pinning "everything composed" would resurrect it before the next measure gets to dispose it -
      * the [follow] collector or a drag's first move can land in that gap - so these are off limits
-     * to [pinComposedRows] until they are disposed or freshly composed.
+     * to [pinComposedRows] until they are disposed, freshly composed, or back in view, where an
+     * anchor can land in them again.
      */
     private val retired = mutableSetOf<Long>()
 
@@ -144,8 +154,9 @@ internal class SelectionRowPins(
         mayReanchor = false
     }
 
-    /** Pins every composed row that is not pinned already, except the [retired]. */
+    /** Pins every composed row that is not pinned already, except the [retired] out of view. */
     fun pinComposedRows() {
+        if (retired.isNotEmpty()) retired -= visibleRows().toSet()
         composed.forEach { (serial, container) ->
             if (serial !in pinned && serial !in retired) {
                 pinned[serial] = container?.pin()
@@ -165,7 +176,7 @@ internal class SelectionRowPins(
      * one - held there by the very pins this is about to let go. A row can be composed without
      * having been placed, and Compose only anchors in placed ones, so that is the nearest pinned
      * row as well as the nearest composed. With no text in view at all and none below, it is the
-     * last row above.
+     * last row above, and the same goes for that.
      */
     fun selectionReplaced() {
         val visible = visibleRows().toSet()
@@ -177,10 +188,11 @@ internal class SelectionRowPins(
             return
         }
         val lastVisible = visible.max()
-        val below = listOf(composed.keys, pinned.keys).mapNotNull { rows -> rows.filter { it > lastVisible }.minOrNull() }
+        val candidates = listOf(composed.keys, pinned.keys)
+        val below = candidates.mapNotNull { rows -> rows.filter { it > lastVisible }.minOrNull() }
         val anchorable =
             (visible + below).takeIf { rows -> rows.any { it in composed } }
-                ?: (visible + listOfNotNull(composed.keys.maxOrNull()))
+                ?: (visible + candidates.mapNotNull { it.maxOrNull() })
         pinned.keys.filter { it !in anchorable }.forEach { serial ->
             pinned.remove(serial)?.release()
             retired += serial
@@ -281,9 +293,12 @@ internal fun Modifier.pinSelectionRows(rowPins: SelectionRowPins): Modifier =
         .onEachPointerEvent(pass = PointerEventPass.Final, key = rowPins) { event ->
             when (event.type) {
                 PointerEventType.Press -> {
-                    rowPins.gestureBoundary()
+                    // Not when a button goes down with another already held: the drag goes on.
+                    val newGesture = event.changes.all { it.changedToDownIgnoreConsumed() }
+                    if (newGesture) rowPins.gestureBoundary()
                     val freshMouseSelection =
-                        event.changes.all { it.type == PointerType.Mouse && !it.isConsumed } &&
+                        newGesture &&
+                            event.changes.all { it.type == PointerType.Mouse && !it.isConsumed } &&
                             event.buttons.isPrimaryPressed &&
                             !event.keyboardModifiers.isShiftPressed
                     if (freshMouseSelection) {
@@ -293,7 +308,8 @@ internal fun Modifier.pinSelectionRows(rowPins: SelectionRowPins): Modifier =
                     }
                 }
 
-                PointerEventType.Move -> {
+                // Crossing the edge of the window is an exit or an enter, and drags all the same.
+                PointerEventType.Move, PointerEventType.Enter, PointerEventType.Exit -> {
                     if (event.changes.any { it.pressed }) {
                         rowPins.dragMoved()
                     }
@@ -341,5 +357,45 @@ internal fun SelectionRowPins.PinnedRow(serial: Long) {
                 clearSelection()
             }
         }
+    }
+}
+
+/**
+ * For the text of a lazy row in a `SelectionContainer`: keeps it selectable when the row scrolls
+ * out of view and back in without leaving the composition in between.
+ *
+ * Compose 1.13 takes a text off its list of selectables when the text stops being placed, and puts
+ * it back when it is placed - but a row that comes back unchanged has its contents marked as placed
+ * without placing them, and the text is never told. Nothing in it can be selected then, and a press
+ * on it anchors in whichever text still can be, in view or not. Asking for a new placement as the
+ * text goes is enough: it is carried out when the row is back, and tells the text.
+ */
+internal fun Modifier.staysSelectable(): Modifier = this then StaysSelectableElement
+
+private data object StaysSelectableElement : ModifierNodeElement<StaysSelectableNode>() {
+    override fun create() = StaysSelectableNode()
+
+    override fun update(node: StaysSelectableNode) = Unit
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "staysSelectable"
+    }
+}
+
+private class StaysSelectableNode :
+    Modifier.Node(),
+    LayoutModifierNode,
+    UnplacedAwareModifierNode {
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+
+    override fun onUnplaced() {
+        // Also called as the text is removed, when there is nothing left to place.
+        if (isAttached) invalidatePlacement()
     }
 }

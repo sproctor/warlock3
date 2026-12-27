@@ -404,6 +404,7 @@ private fun WindowViewContent(
                                             BasicText(
                                                 modifier =
                                                     Modifier
+                                                        .staysSelectable()
                                                         // Main pass, unlike the window's other press
                                                         // observers: this one always ran there.
                                                         .onPress(PointerEventPass.Main) { event ->
