@@ -1,5 +1,7 @@
 package warlockfe.warlock3.scripting.wsl
 
+import kotlinx.collections.immutable.persistentHashMapOf
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -26,13 +28,13 @@ import warlockfe.warlock3.core.text.StyledString
 import warlockfe.warlock3.core.text.WarlockColor
 import warlockfe.warlock3.core.text.WarlockStyle
 import warlockfe.warlock3.core.text.toLayer
-import warlockfe.warlock3.core.util.CaseInsensitiveMap
 import warlockfe.warlock3.core.util.SoundPlayer
 import warlockfe.warlock3.core.util.parseArguments
 import warlockfe.warlock3.core.util.splitFirstWord
 import warlockfe.warlock3.scripting.util.ScriptLoggingLevel
 import warlockfe.warlock3.scripting.util.scriptSoundFile
 import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.plusAssign
 import kotlin.concurrent.atomics.update
 import kotlin.math.max
@@ -55,23 +57,31 @@ class WslContext(
     private val soundPlayer: SoundPlayer,
     private val fileSystem: FileSystem,
 ) {
+    // Set by the script and by its text listeners, which run on another thread, so the map itself is
+    // immutable. Not a StateFlow: that skips a write equal to what it holds, and WslStrings that
+    // differ only in case are equal. Names are case-insensitive, so the keys are lowercase.
     private val scriptVariables =
-        CaseInsensitiveMap(
-            "components" to WslComponents(client),
-            "monstercount" to WslMonsterCount(client),
-            "right" to WslVariable { client.rightHand.value },
-            "left" to WslVariable { client.leftHand.value },
-            "spell" to WslVariable { client.spellHand.value },
-            "indicators" to WslVariable { client.indicators.value },
-            "character" to WslVariable { client.characterName.value },
-            "roundtime" to WslVariable { client.roundTimeEnd.value },
-            "casttime" to WslVariable { client.castTimeEnd.value },
-            "roomid" to WslVariable { client.roomId.value },
-            "variables" to WslVariables(this),
+        AtomicReference(
+            persistentHashMapOf(
+                "components" to WslComponents(client),
+                "monstercount" to WslMonsterCount(client),
+                "right" to WslVariable { client.rightHand.value },
+                "left" to WslVariable { client.leftHand.value },
+                "spell" to WslVariable { client.spellHand.value },
+                "indicators" to WslVariable { client.indicators.value },
+                "character" to WslVariable { client.characterName.value },
+                "roundtime" to WslVariable { client.roundTimeEnd.value },
+                "casttime" to WslVariable { client.castTimeEnd.value },
+                "roomid" to WslVariable { client.roomId.value },
+                "variables" to WslVariables(this),
+            ),
         )
 
     private val matches = mutableListOf<WslMatch>()
-    private val listeners = mutableListOf<Pair<String, suspend (String) -> Unit>>()
+
+    // The script changes these while the event collector goes round them on another thread, so the
+    // list itself is immutable: a line goes to the listeners there were when it arrived.
+    private val listeners = AtomicReference(persistentListOf<Pair<String, suspend (String) -> Unit>>())
 
     private val frameStack =
         mutableListOf(
@@ -98,7 +108,7 @@ class WslContext(
                     }
 
                     is ClientTextEvent -> {
-                        listeners.forEach { (_, action) ->
+                        listeners.load().forEach { (_, action) ->
                             action(event.text)
                         }
                     }
@@ -125,7 +135,7 @@ class WslContext(
 
     fun lookupVariable(name: String): WslValue? {
         currentFrame.lookupVariable(name)?.let { return it }
-        scriptVariables[name]?.let { return it }
+        scriptVariables.load()[name.lowercase()]?.let { return it }
         lookupStoredVariable(name)?.let { return WslString(it) }
         return null
     }
@@ -137,7 +147,7 @@ class WslContext(
         return variableRepository.getVariable(characterId, name)
     }
 
-    fun hasScriptVariable(name: String): Boolean = scriptVariables.containsKey(name)
+    fun hasScriptVariable(name: String): Boolean = scriptVariables.load().containsKey(name.lowercase())
 
     suspend fun setStoredVariable(
         name: String,
@@ -156,7 +166,7 @@ class WslContext(
         name: String,
         value: WslValue,
     ) {
-        scriptVariables += name to value
+        setScriptVariableRaw(name, value)
         log(ScriptLoggingLevel.DEBUG, "Set script variable \"$name\" to $value")
     }
 
@@ -164,11 +174,11 @@ class WslContext(
         name: String,
         value: WslValue,
     ) {
-        scriptVariables += name to value
+        scriptVariables.update { it.putting(name.lowercase(), value) }
     }
 
     suspend fun deleteScriptVariable(name: String) {
-        scriptVariables -= name
+        scriptVariables.update { it.removing(name.lowercase()) }
         log(ScriptLoggingLevel.DEBUG, "Deleted script variable: $name")
     }
 
@@ -452,15 +462,15 @@ class WslContext(
         name: String,
         action: suspend (String) -> Unit,
     ) {
-        listeners.add(name to action)
+        listeners.update { it.adding(name to action) }
     }
 
     fun removeListener(name: String) {
-        listeners.removeAll { (varName, _) -> varName == name }
+        listeners.update { current -> current.removingAll { (varName, _) -> varName == name } }
     }
 
     fun clearListeners() {
-        listeners.clear()
+        listeners.store(persistentListOf())
     }
 
     fun setTypeahead(value: Int) {
