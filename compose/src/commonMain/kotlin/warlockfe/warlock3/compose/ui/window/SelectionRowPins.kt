@@ -45,15 +45,21 @@ import warlockfe.warlock3.compose.util.onEachPointerEvent
  * The pins let go three ways, so they neither outlive the selection they guard nor smother the
  * list's laziness:
  * - A fresh mouse press that reaches the selection machinery replaces the selection, so
- *   [selectionReplaced] keeps only the rows in view - the only rows the new selection can be
- *   anchored in - and lets the rest go. Only for an unconsumed press: one the scrollbar or a
- *   shift-click extension took does not touch the pins its selection may still need.
+ *   [selectionReplaced] keeps only the rows the new selection can be anchored in - those in view,
+ *   and the next one below them - and lets the rest go. Only for an unconsumed press: one the
+ *   scrollbar or a shift-click extension took does not touch the pins its selection may still need.
  * - A release with nothing anchored - no focus, no selected text - lets everything go
  *   ([releaseUnlessAnchored]); this is what unwinds a scrollbar drag in an unfocused window.
  * - Once the container has neither focus nor selected text, [follow] lets everything go and clears
  *   whatever selection is left. Focus matters because a click alone has no text to show for itself
  *   and is still the anchor of a later shift-click; Compose drops the selection when focus leaves
  *   anyway.
+ *
+ * Clearing the selection does not end the drag that was making it. One that began in a row's text
+ * stops there, but one that began in empty space - beside a short line, or on a blank one - is the
+ * container's own, and Compose carries on: its next move anchors a new selection in whatever rows
+ * have come in since. So after a clear the pins follow every move until the button is up
+ * ([dragMoved]).
  *
  * Not snapshot state: nothing composes from it, and it is read and written from effects and
  * pointer handlers on the composition's thread.
@@ -75,6 +81,12 @@ internal class SelectionRowPins(
      * to [pinComposedRows] until they are disposed or freshly composed.
      */
     private val retired = mutableSetOf<Long>()
+
+    /**
+     * Whether the selection was dropped and a drag still under way may anchor another, in rows the
+     * press never saw. See [dragMoved].
+     */
+    private var mayReanchor = false
 
     /**
      * Whether the container has focus. A click alone leaves a collapsed selection - the anchor of a
@@ -111,6 +123,20 @@ internal class SelectionRowPins(
         return true
     }
 
+    /**
+     * A drag moved, and the selection machinery has already acted on it. If the selection was
+     * dropped during the drag, the move may have anchored a new one, with no text in it yet for
+     * [follow] to see. Otherwise the anchor is still where the press put it, already pinned.
+     */
+    fun dragMoved() {
+        if (mayReanchor) pinComposedRows()
+    }
+
+    /** A press or a release: whatever was dropped before it, no drag from then is still going. */
+    fun gestureBoundary() {
+        mayReanchor = false
+    }
+
     /** Pins every composed row that is not pinned already, except the [retired]. */
     fun pinComposedRows() {
         composed.forEach { (serial, container) ->
@@ -122,10 +148,17 @@ internal class SelectionRowPins(
 
     /**
      * A fresh gesture replaced the selection, so pins from before it guard anchors nothing
-     * references any more: keep the rows in view - the only rows the new selection can be anchored
-     * in - pin any of them that are not yet, and retire the rest. Without this, every press while
-     * the window kept focus would add a viewport of rows for the buffer trim to eventually walk
-     * through, each disposal wrongly clearing whatever selection is live by then.
+     * references any more: keep the rows the new selection can be anchored in, pin any of them that
+     * are not yet, and retire the rest. Without this, every press while the window kept focus would
+     * add a viewport of rows for the buffer trim to eventually walk through, each disposal wrongly
+     * clearing whatever selection is live by then.
+     *
+     * Those rows are the ones in view and the next one below: a press beside a line's text anchors
+     * in the row after it, and beside the last line in view that is a row out of view, if there is
+     * one - held there by the very pins this is about to let go. A row can be composed without
+     * having been placed, and Compose only anchors in placed ones, so that is the nearest pinned
+     * row as well as the nearest composed. With no text in view at all and none below, it is the
+     * last row above.
      */
     fun selectionReplaced() {
         val visible = visibleRows().toSet()
@@ -136,12 +169,17 @@ internal class SelectionRowPins(
             pinComposedRows()
             return
         }
-        pinned.keys.filter { it !in visible }.forEach { serial ->
+        val lastVisible = visible.max()
+        val below = listOf(composed.keys, pinned.keys).mapNotNull { rows -> rows.filter { it > lastVisible }.minOrNull() }
+        val anchorable =
+            (visible + below).takeIf { rows -> rows.any { it in composed } }
+                ?: (visible + listOfNotNull(composed.keys.maxOrNull()))
+        pinned.keys.filter { it !in anchorable }.forEach { serial ->
             pinned.remove(serial)?.release()
             retired += serial
         }
-        visible.forEach { serial ->
-            // In view means resolvable, so a retirement no longer applies; without this a row
+        anchorable.forEach { serial ->
+            // An anchor may land here, so a retirement no longer applies; without this a row
             // pinned here would still be blocked from re-pinning after the next release.
             retired.remove(serial)
             if (serial in composed && serial !in pinned) {
@@ -169,6 +207,7 @@ internal class SelectionRowPins(
 
     fun clearSelection() {
         state.clear()
+        mayReanchor = true
     }
 
     /** Select every composed row, pinned first: the anchors land in rows composed right now. */
@@ -235,6 +274,7 @@ internal fun Modifier.pinSelectionRows(rowPins: SelectionRowPins): Modifier =
         .onEachPointerEvent(pass = PointerEventPass.Final, key = rowPins) { event ->
             when (event.type) {
                 PointerEventType.Press -> {
+                    rowPins.gestureBoundary()
                     val freshMouseSelection =
                         event.changes.all { it.type == PointerType.Mouse && !it.isConsumed } &&
                             event.buttons.isPrimaryPressed &&
@@ -246,8 +286,15 @@ internal fun Modifier.pinSelectionRows(rowPins: SelectionRowPins): Modifier =
                     }
                 }
 
+                PointerEventType.Move -> {
+                    if (event.changes.any { it.pressed }) {
+                        rowPins.dragMoved()
+                    }
+                }
+
                 PointerEventType.Release -> {
                     if (event.changes.none { it.pressed }) {
+                        rowPins.gestureBoundary()
                         rowPins.releaseUnlessAnchored()
                     }
                 }

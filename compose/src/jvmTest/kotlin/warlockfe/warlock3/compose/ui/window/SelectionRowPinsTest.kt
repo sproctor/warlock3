@@ -184,6 +184,84 @@ class SelectionRowPinsTest {
             assertEquals(emptyList(), s.failures)
         }
 
+    /**
+     * A drag that starts in empty space - past the end of a line's text - is the container's, not a
+     * row's (DESKTOP-46), and Compose keeps it going after the selection is cleared under it: the
+     * next move anchors a new, collapsed selection in whatever row is there now. That row came in
+     * after the press, and a selection without text is not followed, so nothing has pinned it.
+     */
+    @Test
+    fun aDragFromEmptySpaceSurvivesItsWindowBeingRewrittenTwice() =
+        scene { s ->
+            s.pointer(PointerEventType.Press, Offset(200f, 5f))
+            s.pointer(PointerEventType.Move, Offset(200f, 50f))
+            assertTrue(s.selectedTexts().isNotEmpty())
+
+            // The window is cleared and refilled, as the game does to the room and spell windows.
+            s.lines.value = (1000L until 1200L).toList()
+            s.render()
+            assertEquals(emptyList(), s.selectedTexts())
+            s.pointer(PointerEventType.Move, Offset(200f, 51f))
+            assertEquals(emptyList(), s.failures)
+
+            s.lines.value = (2000L until 2200L).toList()
+            s.render()
+            s.pointer(PointerEventType.Move, Offset(200f, 52f))
+            assertEquals(emptyList(), s.failures)
+        }
+
+    /** The same, with the scroll that arriving text brings instead of the second rewrite. */
+    @Test
+    fun aDragFromEmptySpaceSurvivesARewriteThenAScroll() =
+        scene { s ->
+            s.pointer(PointerEventType.Press, Offset(200f, 5f))
+            s.pointer(PointerEventType.Move, Offset(200f, 50f))
+            s.lines.value = (1000L until 1200L).toList()
+            s.render()
+            s.pointer(PointerEventType.Move, Offset(200f, 51f))
+            s.scrollBy(1500f)
+            s.pointer(PointerEventType.Move, Offset(200f, 52f))
+            s.pointer(PointerEventType.Move, Offset(200f, 90f))
+            assertEquals(emptyList(), s.failures)
+        }
+
+    /**
+     * Without focus, the selection losing its text lets every pin go, with the button still down:
+     * a shift-click back on the anchor does that, and never takes focus. Here it is the blank row.
+     */
+    @Test
+    fun aDragThatOutlivesItsPinsInAnUnfocusedWindowSurvivesARewrite() =
+        scene { s ->
+            val shift = PointerKeyboardModifiers(isShiftPressed = true)
+            s.pointer(PointerEventType.Press, Offset(10f, 62f), keyboardModifiers = shift)
+            s.pointer(PointerEventType.Move, Offset(30f, 11f))
+            s.pointer(PointerEventType.Release, Offset(200f, 32f), buttons = PointerButtons())
+            s.pointer(PointerEventType.Press, Offset(10f, 62f), keyboardModifiers = shift)
+            s.pointer(PointerEventType.Move, Offset(200f, 171f))
+            s.lines.value = (1000L until 1200L).toList()
+            s.render()
+            s.pointer(PointerEventType.Move, Offset(200f, 20f))
+            assertEquals(emptyList(), s.failures)
+        }
+
+    /**
+     * A press past the end of a line's text anchors in the next row that has a place in the list,
+     * and past the last line in view that is a row out of view, held there by an earlier click.
+     */
+    @Test
+    fun aPressBesideTheLastRowInViewKeepsTheRowBelowItThatItAnchorsIn() =
+        scene { s ->
+            s.scrollBy(1500f)
+            s.pointer(PointerEventType.Press, Offset(10f, 5f))
+            s.pointer(PointerEventType.Release, Offset(10f, 5f), buttons = PointerButtons())
+            s.scrollBy(-1500f)
+
+            s.pointer(PointerEventType.Press, Offset(200f, 190f))
+            s.pointer(PointerEventType.Move, Offset(200f, 150f))
+            s.pointer(PointerEventType.Move, Offset(200f, 100f))
+            assertEquals(emptyList(), s.failures)
+        }
+
     @Test
     fun thePinsAreReleasedOnceTheSelectionIsGone() =
         scene { s ->
@@ -266,23 +344,24 @@ class SelectionRowPinsTest {
     fun aRetiredRowBackInViewIsAnOrdinaryRowAgain() {
         var visible = setOf<Long>()
         val pins = SelectionRowPins(SelectionState()) { visible }
-        val containers = (1L..2L).associateWith { FakeContainer() }
+        val containers = (1L..3L).associateWith { FakeContainer() }
         containers.forEach { (serial, container) -> pins.rowComposed(serial, container) }
         pins.pinComposedRows()
 
+        // The row below the view stays with it, as a press beside the last line anchors there.
         visible = setOf(1L)
         pins.selectionReplaced()
-        assertEquals(setOf(1L), pins.pinnedSerials)
+        assertEquals(setOf(1L, 2L), pins.pinnedSerials)
 
         // The viewport reaches the retired row before its disposal got to it: it is resolvable
         // again, so the retirement must lift with the pin - pinned and retired stay disjoint.
-        visible = setOf(2L)
+        visible = setOf(3L)
         pins.selectionReplaced()
-        assertEquals(setOf(2L), pins.pinnedSerials)
-        assertEquals(1, containers.getValue(2L).pins)
+        assertEquals(setOf(3L), pins.pinnedSerials)
+        assertEquals(1, containers.getValue(3L).pins)
         pins.releaseAll()
         pins.pinComposedRows()
-        assertTrue(2L in pins.pinnedSerials, "the row is pinnable again after a release")
+        assertTrue(3L in pins.pinnedSerials, "the row is pinnable again after a release")
     }
 
     @Test
