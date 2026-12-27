@@ -86,6 +86,8 @@ jobs:
       - name: Build packages
         shell: bash
         env:
+          # Where the app sends crash reports. Forks don't have it, so their builds send none.
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           # Azure Trusted Signing service-principal credentials.
           # Only consumed on Windows runners by electron-builder when AZURE_TENANT_ID
           # is set (gating happens in desktopApp/build.gradle.kts).
@@ -233,6 +235,7 @@ jobs:
       - name: Build release bundle (.aab)
         shell: bash
         env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
