@@ -316,6 +316,7 @@ private fun WindowViewContent(
             BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
+                    .trackSelectionDrag(rowPins)
                     .clipToBounds()
                     .background(backgroundColor),
             ) {

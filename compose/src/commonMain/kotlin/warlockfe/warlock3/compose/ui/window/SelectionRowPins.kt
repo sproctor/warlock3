@@ -15,8 +15,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.positionChangedIgnoreConsumed
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
 import warlockfe.warlock3.compose.util.onEachPointerEvent
@@ -58,14 +60,16 @@ import warlockfe.warlock3.compose.util.onEachPointerEvent
  * Clearing the selection does not end the drag that was making it. One that began in a row's text
  * stops there, but one that began in empty space - beside a short line, or on a blank one - is the
  * container's own, and Compose carries on: its next move anchors a new selection in whatever rows
- * have come in since. So after a clear the pins follow every move until the button is up
- * ([dragMoved]).
+ * have come in since. So after a clear the pins follow every move of such a drag until the button
+ * is up ([dragMoved]). Only of such a drag: a scrollbar or a finger scrolling the list would leave
+ * every row it went past pinned.
  *
  * Not snapshot state: nothing composes from it, and it is read and written from effects and
  * pointer handlers on the composition's thread.
  *
- * Wire it up with [rememberSelectionRowPins], [pinSelectionRows] on the `SelectionContainer`, and
- * [PinnedRow] in every lazy row that holds selectable text.
+ * Wire it up with [rememberSelectionRowPins], [pinSelectionRows] on the `SelectionContainer`,
+ * [trackSelectionDrag] on what fills it, and [PinnedRow] in every lazy row that holds selectable
+ * text.
  */
 internal class SelectionRowPins(
     private val state: SelectionState,
@@ -87,6 +91,9 @@ internal class SelectionRowPins(
      * press never saw. See [dragMoved].
      */
     private var mayReanchor = false
+
+    /** Whether the container has a selection drag of its own going; see [trackSelectionDrag]. */
+    var containerDragging = false
 
     /**
      * Whether the container has focus. A click alone leaves a collapsed selection - the anchor of a
@@ -129,7 +136,7 @@ internal class SelectionRowPins(
      * [follow] to see. Otherwise the anchor is still where the press put it, already pinned.
      */
     fun dragMoved() {
-        if (mayReanchor) pinComposedRows()
+        if (mayReanchor && containerDragging) pinComposedRows()
     }
 
     /** A press or a release: whatever was dropped before it, no drag from then is still going. */
@@ -300,6 +307,25 @@ internal fun Modifier.pinSelectionRows(rowPins: SelectionRowPins): Modifier =
                 }
             }
         }
+
+/**
+ * For the content that fills the `SelectionContainer`: tracks whether the container has a selection
+ * drag of its own under way, the only kind that outlives a cleared selection. Compose starts one on
+ * any mouse press nothing inside the container consumed, and ends it for good at the first move
+ * something did - a scrollbar thumb takes only its moves, not its press. It never starts one for a
+ * finger. The container consumes the moves it acts on, so this has to look from inside it, after
+ * the rows and the scrollbar have had the event and before the container does. Consumes nothing.
+ */
+internal fun Modifier.trackSelectionDrag(rowPins: SelectionRowPins): Modifier =
+    onEachPointerEvent(pass = PointerEventPass.Main, key = rowPins) { event ->
+        if (event.changes.all { it.changedToDownIgnoreConsumed() }) {
+            rowPins.containerDragging =
+                event.buttons.isPrimaryPressed &&
+                event.changes.all { it.type == PointerType.Mouse && !it.isConsumed }
+        } else if (event.changes.any { it.isConsumed && it.positionChangedIgnoreConsumed() }) {
+            rowPins.containerDragging = false
+        }
+    }
 
 /**
  * Registers the lazy row for [serial] for as long as it is composed, and clears the selection if

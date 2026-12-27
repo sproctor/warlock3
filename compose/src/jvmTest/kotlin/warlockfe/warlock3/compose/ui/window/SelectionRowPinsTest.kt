@@ -1,5 +1,6 @@
 package warlockfe.warlock3.compose.ui.window
 
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.SelectionState
@@ -27,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.unit.Density
@@ -262,6 +265,47 @@ class SelectionRowPinsTest {
             assertEquals(emptyList(), s.failures)
         }
 
+    /**
+     * A scrollbar drag is not a selection, though its press starts one: the scrollbar consumes only
+     * the moves. Losing the pinned rows part way must not have it hold every row it goes past.
+     */
+    @Test
+    fun aScrollbarDragPinsNothingItPassesAfterItsWindowIsRewritten() =
+        scene(realScrollbar = true) { s ->
+            s.pointer(PointerEventType.Press, Offset(290f, 5f))
+            s.pointer(PointerEventType.Move, Offset(290f, 10f))
+            assertTrue(s.pinned.isNotEmpty(), "the press pins the rows in view")
+
+            s.lines.value = (1000L until 1200L).toList()
+            s.render()
+            assertEquals(emptySet(), s.pinned)
+            val before = s.firstVisible
+            for (y in 20..180 step 20) s.pointer(PointerEventType.Move, Offset(290f, y.toFloat()))
+            assertTrue(s.firstVisible > before + 50, "the drag should have scrolled the list")
+            assertEquals(emptySet(), s.pinned)
+            assertEquals(emptyList(), s.failures)
+        }
+
+    /** Nor is a finger scrolling the list, which Compose never selects with outside a row's text. */
+    @Test
+    fun aTouchScrollPinsNothingItPassesAfterItsWindowIsRewritten() =
+        scene { s ->
+            s.pointer(PointerEventType.Press, Offset(200f, 190f), pointerType = PointerType.Touch)
+            s.pointer(PointerEventType.Move, Offset(200f, 150f), pointerType = PointerType.Touch)
+            assertTrue(s.pinned.isNotEmpty(), "the press pins the rows in view")
+
+            s.lines.value = (1000L until 1200L).toList()
+            s.render()
+            assertEquals(emptySet(), s.pinned)
+            val before = s.firstVisible
+            for (y in 130 downTo 10 step 20) {
+                s.pointer(PointerEventType.Move, Offset(200f, y.toFloat()), pointerType = PointerType.Touch)
+            }
+            assertTrue(s.firstVisible > before, "the drag should have scrolled the list")
+            assertEquals(emptySet(), s.pinned)
+            assertEquals(emptyList(), s.failures)
+        }
+
     @Test
     fun thePinsAreReleasedOnceTheSelectionIsGone() =
         scene { s ->
@@ -433,6 +477,9 @@ class SelectionRowPinsTest {
 
         fun <T> call(block: () -> T): T = composeThread.submit(Callable(block)).get()
 
+        val firstVisible: Int
+            get() = call { scrollState.firstVisibleItemIndex }
+
         fun selectedTexts(): List<String> = call { state.selectedTexts.map { it.text } }
 
         fun render() =
@@ -447,10 +494,17 @@ class SelectionRowPinsTest {
             position: Offset,
             buttons: PointerButtons = PointerButtons(isPrimaryPressed = true),
             keyboardModifiers: PointerKeyboardModifiers = PointerKeyboardModifiers(),
+            pointerType: PointerType = PointerType.Mouse,
         ) {
             call {
                 runCatching {
-                    scene.sendPointerEvent(type, position, buttons = buttons, keyboardModifiers = keyboardModifiers)
+                    scene.sendPointerEvent(
+                        eventType = type,
+                        position = position,
+                        type = pointerType,
+                        buttons = buttons,
+                        keyboardModifiers = keyboardModifiers,
+                    )
                 }.onFailure { failures += it }
             }
             render()
@@ -465,12 +519,15 @@ class SelectionRowPinsTest {
     /**
      * 200 one-line rows in a 200px viewport, about a dozen of them composed, shaped like the
      * window's: fixed height, start padding, a blank line among the text, and a strip down the
-     * right edge that consumes its presses, standing in for the desktop scrollbar. Confined to one
-     * thread like the AWT event thread the app composes on, with a second focusable so focus can
+     * right edge that consumes its presses, or with [realScrollbar] the desktop scrollbar, which
+     * consumes only the moves of its thumb. Confined to one thread like the AWT event thread the app composes on, with a second focusable so focus can
      * leave the container.
      */
     @OptIn(ExperimentalComposeUiApi::class)
-    private fun scene(block: (Scene) -> Unit) {
+    private fun scene(
+        realScrollbar: Boolean = false,
+        block: (Scene) -> Unit,
+    ) {
         val composeThread = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "compose-test") }
         try {
             val failures = mutableListOf<Throwable>()
@@ -514,7 +571,7 @@ class SelectionRowPinsTest {
                                 }
                             pinsHolder[0] = rowPins
                             SelectionContainer(state = state, modifier = Modifier.pinSelectionRows(rowPins)) {
-                                Box {
+                                Box(Modifier.trackSelectionDrag(rowPins)) {
                                     LazyColumn(Modifier.fillMaxWidth(), state = scrollState) {
                                         items(count = current.size, key = { index -> current[index] }) { index ->
                                             val serial = current[index]
@@ -533,22 +590,29 @@ class SelectionRowPinsTest {
                                             }
                                         }
                                     }
-                                    Box(
-                                        Modifier
-                                            .align(Alignment.TopEnd)
-                                            .fillMaxHeight()
-                                            .width(20.dp)
-                                            .pointerInput(Unit) {
-                                                awaitPointerEventScope {
-                                                    while (true) {
-                                                        val event = awaitPointerEvent()
-                                                        if (event.type == PointerEventType.Press) {
-                                                            event.changes.forEach { it.consume() }
+                                    if (realScrollbar) {
+                                        VerticalScrollbar(
+                                            adapter = rememberScrollbarAdapter(scrollState),
+                                            modifier = Modifier.align(Alignment.TopEnd).fillMaxHeight().width(20.dp),
+                                        )
+                                    } else {
+                                        Box(
+                                            Modifier
+                                                .align(Alignment.TopEnd)
+                                                .fillMaxHeight()
+                                                .width(20.dp)
+                                                .pointerInput(Unit) {
+                                                    awaitPointerEventScope {
+                                                        while (true) {
+                                                            val event = awaitPointerEvent()
+                                                            if (event.type == PointerEventType.Press) {
+                                                                event.changes.forEach { it.consume() }
+                                                            }
                                                         }
                                                     }
-                                                }
-                                            },
-                                    )
+                                                },
+                                        )
+                                    }
                                 }
                             }
                         }
