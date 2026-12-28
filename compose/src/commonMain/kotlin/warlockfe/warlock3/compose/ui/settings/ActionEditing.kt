@@ -3,7 +3,7 @@ package warlockfe.warlock3.compose.ui.settings
 import warlockfe.warlock3.core.prefs.models.Action
 import kotlin.uuid.Uuid
 
-// Pure helpers shared by the mobile and desktop Actions settings editors. Actions form a flat pool
+// Pure helpers of the Actions settings page. Actions form a flat pool
 // referenced by id, so editing the toolbar or a group's children is editing a List<Uuid>.
 
 /** Move the item at [from] to [to], returning a new list. No-op when an index is out of range. */

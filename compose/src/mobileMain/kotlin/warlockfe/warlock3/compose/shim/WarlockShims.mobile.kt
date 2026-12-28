@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -235,6 +236,20 @@ actual fun WarlockLabeledPasswordField(
             }
         },
         textObfuscationMode = if (revealed) TextObfuscationMode.Visible else TextObfuscationMode.System,
+    )
+}
+
+@Composable
+actual fun ColumnScope.WarlockFormTextArea(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier,
+) {
+    TextField(
+        state = state,
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(label) },
+        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 10),
     )
 }
 

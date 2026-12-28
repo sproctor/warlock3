@@ -152,6 +152,18 @@ expect fun WarlockLabeledPasswordField(
     modifier: Modifier = Modifier,
 )
 
+/**
+ * A labeled field for text of many lines, in a [WarlockFormDialog]. On desktop it takes the height
+ * the form's other fields leave, so it grows with the window; on mobile it grows with its text, up
+ * to a limit.
+ */
+@Composable
+expect fun ColumnScope.WarlockFormTextArea(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+)
+
 /** A full-width row of a list that picks one thing: clicking anywhere on it runs [onClick]. */
 @Composable
 expect fun WarlockChoiceItem(
