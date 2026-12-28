@@ -1,8 +1,9 @@
-package warlockfe.warlock3.compose.desktop.ui.settings
+package warlockfe.warlock3.compose.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,8 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import org.jetbrains.jewel.foundation.theme.LocalContentColor
-import org.jetbrains.jewel.ui.component.Text
 import warlockfe.warlock3.compose.components.DEFAULT_PANEL_SCALE
 import warlockfe.warlock3.compose.components.FontPickerDialog
 import warlockfe.warlock3.compose.components.GENERIC_SAMPLE
@@ -37,11 +36,12 @@ import warlockfe.warlock3.compose.components.fontLabel
 import warlockfe.warlock3.compose.components.formatPanelScale
 import warlockfe.warlock3.compose.components.sampleFor
 import warlockfe.warlock3.compose.components.toFontConfig
+import warlockfe.warlock3.compose.shim.WarlockBackHandler
+import warlockfe.warlock3.compose.shim.WarlockHeading
 import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
-import warlockfe.warlock3.compose.ui.settings.PresetsViewModel
-import warlockfe.warlock3.compose.ui.settings.SettingsListScaffold
-import warlockfe.warlock3.compose.ui.settings.resolvedWindowBackground
+import warlockfe.warlock3.compose.shim.WarlockSecondaryText
+import warlockfe.warlock3.compose.shim.WarlockText
 import warlockfe.warlock3.compose.util.LocalDarkTheme
 import warlockfe.warlock3.compose.util.LocalSkin
 import warlockfe.warlock3.compose.util.toColorPalette
@@ -88,13 +88,14 @@ private fun PresetItem.sample(): StyleSample =
  * which is not part of any style layer.
  */
 @Composable
-fun DesktopPresetsView(
+fun PresetsView(
     viewModel: PresetsViewModel,
     characters: List<GameCharacter>,
     modifier: Modifier = Modifier,
 ) {
     val selectedCharacter by viewModel.currentCharacter.collectAsState()
     var selectedItem by remember { mutableStateOf<PresetItem?>(null) }
+    WarlockBackHandler(enabled = selectedItem != null) { selectedItem = null }
 
     // null character = the Global (all-characters) scope; edits then target the global layer.
     val editingCharacterId = selectedCharacter?.id
@@ -189,33 +190,35 @@ fun DesktopPresetsView(
     ) {
         val current = selectedItem
         if (current == null) {
-            // Base text and the monospace font stand apart from the named presets: they get their own
-            // "Base" heading above, matching the "Presets" heading below, rather than sitting in the list.
-            Text("Base")
-            Spacer(Modifier.height(8.dp))
-            PresetListRow(PresetItem.Base, chipStyle(PresetItem.Base), windowBackground) { selectedItem = PresetItem.Base }
-            FontRow(
-                label = "Monospace font",
-                font = monoFont,
-                monospaceOnly = true,
-                onSave = viewModel::saveMonoFont,
-            )
-            // Panel windows are widget chrome rather than prose, so they get their own font and their
-            // own geometry scale instead of following the base text style above.
-            FontRow(
-                label = "Panel font",
-                font = panelFont,
-                monospaceOnly = false,
-                onSave = viewModel::savePanelFont,
-            )
-            PanelScaleRow(
-                scale = panelScale,
-                onSave = viewModel::savePanelScale,
-            )
-            Spacer(Modifier.height(16.dp))
-            Text("Presets")
-            Spacer(Modifier.height(8.dp))
+            // The whole page scrolls, not just the presets: the rows above them are taller than a short
+            // window on their own.
             WarlockScrollableColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                // Base text and the monospace font stand apart from the named presets: they get their own
+                // "Base" heading above, matching the "Presets" heading below, rather than sitting in the list.
+                WarlockHeading("Base")
+                Spacer(Modifier.height(8.dp))
+                PresetListRow(PresetItem.Base, chipStyle(PresetItem.Base), windowBackground) { selectedItem = PresetItem.Base }
+                FontRow(
+                    label = "Monospace font",
+                    font = monoFont,
+                    monospaceOnly = true,
+                    onSave = viewModel::saveMonoFont,
+                )
+                // Panel windows are widget chrome rather than prose, so they get their own font and their
+                // own geometry scale instead of following the base text style above.
+                FontRow(
+                    label = "Panel font",
+                    font = panelFont,
+                    monospaceOnly = false,
+                    onSave = viewModel::savePanelFont,
+                )
+                PanelScaleRow(
+                    scale = panelScale,
+                    onSave = viewModel::savePanelScale,
+                )
+                Spacer(Modifier.height(16.dp))
+                WarlockHeading("Presets")
+                Spacer(Modifier.height(8.dp))
                 WarlockStyle.presets.forEach { style ->
                     val item = PresetItem.Named(style.name)
                     PresetListRow(item, chipStyle(item), windowBackground) { selectedItem = item }
@@ -225,7 +228,7 @@ fun DesktopPresetsView(
             val model = modelFor(current)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WarlockOutlinedButton(onClick = { selectedItem = null }, text = "< Back")
-                Text(current.label())
+                WarlockText(current.label())
             }
             Spacer(Modifier.height(12.dp))
             WarlockScrollableColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -267,8 +270,8 @@ private fun PresetListRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         StyleChip(resolved = resolved, windowBackground = windowBackground)
-        Text(item.label(), modifier = Modifier.weight(1f))
-        Text(backgroundLabel(resolved.background), color = LocalContentColor.current.copy(alpha = 0.6f))
+        WarlockText(item.label(), modifier = Modifier.weight(1f))
+        WarlockSecondaryText(backgroundLabel(resolved.background))
     }
 }
 
@@ -297,7 +300,7 @@ private fun FontRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(label, modifier = Modifier.width(120.dp))
+        WarlockText(label, modifier = Modifier.width(120.dp))
         WarlockOutlinedButton(onClick = { editing = true }, text = font.fontLabel())
     }
 }
@@ -318,20 +321,26 @@ private fun PanelScaleRow(
         onSave(next.coerceIn(MIN_PANEL_SCALE, MAX_PANEL_SCALE))
     }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        // Wraps on a phone, which is too narrow for all of it on one line.
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Panel scale", modifier = Modifier.width(120.dp))
-            WarlockOutlinedButton(onClick = { step(-PANEL_SCALE_STEP) }, text = "-")
-            Text(formatPanelScale(current), modifier = Modifier.width(48.dp))
-            WarlockOutlinedButton(onClick = { step(PANEL_SCALE_STEP) }, text = "+")
+            WarlockText("Panel scale", modifier = Modifier.width(120.dp))
+            // One item, so the value never wraps away from the buttons that step it.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                WarlockOutlinedButton(onClick = { step(-PANEL_SCALE_STEP) }, text = "-")
+                WarlockText(formatPanelScale(current), modifier = Modifier.width(48.dp))
+                WarlockOutlinedButton(onClick = { step(PANEL_SCALE_STEP) }, text = "+")
+            }
             WarlockOutlinedButton(onClick = { onSave(null) }, text = "Reset")
         }
-        Text(
+        WarlockSecondaryText(
             PANEL_SCALE_HELP,
             modifier = Modifier.padding(start = 128.dp, top = 4.dp),
-            color = LocalContentColor.current.copy(alpha = 0.6f),
         )
     }
 }

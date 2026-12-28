@@ -22,6 +22,46 @@ allOpen {
 
 val skipIos = (findProperty("iosSkip") as? String)?.toBoolean() == true
 
+/** Writes the Sentry DSN this build reports crashes to into a Kotlin constant. */
+abstract class GenerateSentryDsn : DefaultTask() {
+    @get:Input
+    abstract val dsn: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        outputDir
+            .file("SentryDsn.kt")
+            .get()
+            .asFile
+            .writeText(
+                """
+                package warlockfe.warlock3.compose.crash
+
+                /** Where crash reports go, or empty in a build that was given nowhere to send them. */
+                internal const val SENTRY_DSN: String = "${dsn.get().trim()}"
+
+                """.trimIndent(),
+            )
+    }
+}
+
+// The DSN is not in the source, so a fork's builds don't report into our Sentry project. The release
+// workflow passes it from the repository's SENTRY_DSN secret; for a release built by hand (iOS), set
+// warlock.sentry.dsn in ~/.gradle/gradle.properties. A build with neither reports nothing.
+val generateSentryDsn =
+    tasks.register<GenerateSentryDsn>("generateSentryDsn") {
+        description = "Generates the constant holding the Sentry DSN"
+        dsn =
+            providers
+                .environmentVariable("SENTRY_DSN")
+                .orElse(providers.gradleProperty("warlock.sentry.dsn"))
+                .orElse("")
+        outputDir = layout.buildDirectory.dir("generated/sentryDsn/kotlin")
+    }
+
 kotlin {
     jvm {
         // Separate compilation so benchmark code + the kotlinx-benchmark runtime stay out of the
@@ -86,6 +126,9 @@ kotlin {
     }
 
     sourceSets {
+        commonMain {
+            kotlin.srcDir(generateSentryDsn)
+        }
         commonMain.dependencies {
             implementation(project(":core"))
             // The concrete client + scripting implementations that AppContainer wires up.

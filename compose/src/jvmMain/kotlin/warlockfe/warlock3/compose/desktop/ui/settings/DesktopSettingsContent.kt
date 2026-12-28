@@ -8,6 +8,7 @@ import warlockfe.warlock3.compose.crash.CrashReporting
 import warlockfe.warlock3.compose.ui.settings.AliasView
 import warlockfe.warlock3.compose.ui.settings.AlterationsView
 import warlockfe.warlock3.compose.ui.settings.IgnoresView
+import warlockfe.warlock3.compose.ui.settings.PresetsView
 import warlockfe.warlock3.compose.ui.settings.ProvideSettingsViewModelStore
 import warlockfe.warlock3.compose.ui.settings.SettingsPage
 import warlockfe.warlock3.compose.ui.settings.SettingsViewModel
@@ -100,7 +101,7 @@ private fun SettingsPageContent(
             }
 
             SettingsPage.TextStyles -> {
-                DesktopPresetsView(
+                PresetsView(
                     viewModel = viewModel { settingsViewModelFactory.presets(currentCharacter) },
                     characters = characters,
                 )

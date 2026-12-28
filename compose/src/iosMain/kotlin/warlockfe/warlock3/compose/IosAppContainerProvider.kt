@@ -13,6 +13,7 @@ import platform.Foundation.NSLibraryDirectory
 import platform.Foundation.NSUserDomainMask
 import warlockfe.warlock3.compose.crash.CrashReporter
 import warlockfe.warlock3.compose.crash.CrashReporting
+import warlockfe.warlock3.compose.crash.SENTRY_DSN
 import warlockfe.warlock3.core.client.WarlockProxy
 import warlockfe.warlock3.core.prefs.PrefsDatabase
 import warlockfe.warlock3.core.sge.SgeSettings
@@ -41,6 +42,9 @@ object IosAppContainerProvider {
     }
 
     private var crashReporter: CrashReporter = NoCrashReporter
+
+    /** Where the Swift side sends crash reports, or empty in a build that must not send any. */
+    val sentryDsn: String = SENTRY_DSN
 
     /**
      * Called from `iOSApp.swift` before anything else, with the Cocoa SDK behind [reporter]: the

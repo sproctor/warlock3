@@ -1,9 +1,13 @@
 package warlockfe.warlock3.scripting.wsl
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -280,6 +284,62 @@ class WslContextTest {
             ctx.clearListeners()
             client.emit(ClientTextEvent("hello", "main"))
             assertTrue(received.isEmpty())
+        }
+
+    /** The script runs on its own thread, so it can change the listeners while a line is going round them. */
+    @Test
+    fun listenersCanChangeWhileALineIsBeingDelivered() =
+        runTest(UnconfinedTestDispatcher()) {
+            val client = FakeWarlockClient()
+            val (file, lines) = script("changelisteners", "echo hi")
+            val ctx = makeContext(backgroundScope, file, lines, client = client)
+            val received = mutableListOf<String>()
+            val scriptHasRun = CompletableDeferred<Unit>()
+            ctx.addListener("slow") {
+                received += "slow $it"
+                scriptHasRun.await()
+            }
+            ctx.addListener("other") { received += "other $it" }
+
+            client.emit(ClientTextEvent("one", "main"))
+            ctx.removeListener("slow")
+            ctx.addListener("added") { received += "added $it" }
+            scriptHasRun.complete(Unit)
+            client.emit(ClientTextEvent("two", "main"))
+
+            assertEquals(listOf("slow one", "other one", "other two", "added two"), received)
+        }
+
+    /** Listeners set variables on the event collector's thread while the script sets its own. */
+    @Test
+    fun variablesSetFromTwoThreadsAreAllKept() =
+        runTest {
+            val (file, lines) = script("twothreads", "echo hi")
+            val ctx = makeContext(backgroundScope, file, lines)
+            val count = 5_000
+            withContext(Dispatchers.Default) {
+                listOf("script", "listener").forEach { writer ->
+                    launch { repeat(count) { ctx.setScriptVariable("$writer$it", WslString("$it")) } }
+                }
+            }
+            val lost =
+                listOf("script", "listener").flatMap { writer ->
+                    (0 until count).map { "$writer$it" }.filterNot { ctx.hasScriptVariable(it) }
+                }
+            assertEquals(emptyList(), lost)
+        }
+
+    /** [WslString]s that differ only in case are equal, but a script can still tell them apart. */
+    @Test
+    fun settingAVariableToTheSameTextInAnotherCaseChangesIt() =
+        runTest {
+            val (file, lines) = script("variablecase", "echo hi")
+            val ctx = makeContext(backgroundScope, file, lines)
+            ctx.setScriptVariable("Name", WslString("hello"))
+            ctx.setScriptVariable("name", WslString("Hello"))
+            assertEquals("Hello", ctx.lookupVariable("NAME")?.toText())
+            ctx.deleteScriptVariable("nAmE")
+            assertFalse(ctx.hasScriptVariable("name"))
         }
 
     private fun assertSameLine(
