@@ -1,14 +1,11 @@
-package warlockfe.warlock3.compose.desktop.ui.settings
+package warlockfe.warlock3.compose.shim
 
 import androidx.compose.runtime.Composable
 import org.jetbrains.jewel.ui.component.Text
-import warlockfe.warlock3.compose.shim.WarlockAlertDialog
-import warlockfe.warlock3.compose.shim.WarlockButton
-import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
 
 @Suppress("ktlint:compose:modifier-missing-check")
 @Composable
-fun DesktopConfirmationDialog(
+actual fun WarlockConfirmationDialog(
     title: String,
     text: String,
     onDismiss: () -> Unit,

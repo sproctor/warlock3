@@ -8,6 +8,7 @@ import warlockfe.warlock3.compose.crash.CrashReporting
 import warlockfe.warlock3.compose.ui.settings.AliasView
 import warlockfe.warlock3.compose.ui.settings.AlterationsView
 import warlockfe.warlock3.compose.ui.settings.IgnoresView
+import warlockfe.warlock3.compose.ui.settings.MacrosView
 import warlockfe.warlock3.compose.ui.settings.PresetsView
 import warlockfe.warlock3.compose.ui.settings.ProvideSettingsViewModelStore
 import warlockfe.warlock3.compose.ui.settings.SettingsPage
@@ -73,7 +74,7 @@ private fun SettingsPageContent(
             }
 
             SettingsPage.Macros -> {
-                DesktopMacrosView(
+                MacrosView(
                     viewModel = viewModel { settingsViewModelFactory.macros(currentCharacter) },
                     characters = characters,
                 )

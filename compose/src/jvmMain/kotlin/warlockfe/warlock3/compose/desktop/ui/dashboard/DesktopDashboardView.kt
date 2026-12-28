@@ -47,9 +47,9 @@ import org.jetbrains.jewel.ui.component.Icon
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.icons.AllIconsKeys
 import sh.calvin.reorderable.ReorderableColumn
-import warlockfe.warlock3.compose.desktop.ui.settings.DesktopConfirmationDialog
 import warlockfe.warlock3.compose.shim.WarlockAlertDialog
 import warlockfe.warlock3.compose.shim.WarlockButton
+import warlockfe.warlock3.compose.shim.WarlockConfirmationDialog
 import warlockfe.warlock3.compose.shim.WarlockDialog
 import warlockfe.warlock3.compose.shim.WarlockDropdownSelect
 import warlockfe.warlock3.compose.shim.WarlockEditableTextDropdown
@@ -644,7 +644,7 @@ private fun DashboardDialogs(
     }
 
     ui.deleteConnection?.let { connection ->
-        DesktopConfirmationDialog(
+        WarlockConfirmationDialog(
             title = if (connection.mudMobile) "Remove character" else "Delete connection",
             text =
                 if (connection.mudMobile) {

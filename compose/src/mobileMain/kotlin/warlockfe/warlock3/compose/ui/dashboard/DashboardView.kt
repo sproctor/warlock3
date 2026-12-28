@@ -58,12 +58,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
-import warlockfe.warlock3.compose.components.ConfirmationDialog
 import warlockfe.warlock3.compose.components.DropdownSelect
 import warlockfe.warlock3.compose.components.ScrollableLazyColumn
 import warlockfe.warlock3.compose.generated.resources.Res
 import warlockfe.warlock3.compose.generated.resources.add
 import warlockfe.warlock3.compose.generated.resources.more_vert
+import warlockfe.warlock3.compose.shim.WarlockConfirmationDialog
 import warlockfe.warlock3.compose.shim.WarlockLabeledPasswordField
 import warlockfe.warlock3.core.mudmobile.ConflictResolution
 import warlockfe.warlock3.core.mudmobile.SyncConflict
@@ -227,7 +227,7 @@ fun DashboardView(
     }
 
     deleteConnection?.let { connection ->
-        ConfirmationDialog(
+        WarlockConfirmationDialog(
             title = if (connection.mudMobile) "Remove character" else "Delete connection",
             text =
                 if (connection.mudMobile) {

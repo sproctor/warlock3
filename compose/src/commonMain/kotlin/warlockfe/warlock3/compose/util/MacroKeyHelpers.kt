@@ -9,8 +9,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import warlockfe.warlock3.core.macro.MacroKeyCombo
 
 // Shared helpers for translating between Compose key events, the macro key-combo model, and the
-// "ctrl+alt+shift+meta+key" display string. Used by both the desktop (Jewel) and mobile (Material3)
-// macro editors, which otherwise duplicated all of this.
+// "ctrl+alt+shift+meta+key" display string, for the macro editor.
 
 internal fun buildKeyString(
     key: Key?,
