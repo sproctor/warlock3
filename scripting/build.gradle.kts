@@ -1,41 +1,8 @@
-import com.strumenta.antlrkotlin.gradle.AntlrKotlinTask
-
 plugins {
     alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.android.lint)
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.antlr.kotlin)
 }
-
-val generateKotlinGrammarSource =
-    tasks.register<AntlrKotlinTask>("generateKotlinGrammarSource") {
-        description = "Generate ANTLR grammars."
-        dependsOn("cleanGenerateKotlinGrammarSource")
-
-        // ANTLR .g4 files are under {example-project}/antlr
-        // Only include *.g4 files. This allows tools (e.g., IDE plugins)
-        // to generate temporary files inside the base path
-        source =
-            fileTree(layout.projectDirectory.dir("src/commonMain/antlr")) {
-                include("**/*.g4")
-            }
-
-        // We want the generated source files to have this package name
-        val pkgName = "warlockfe.warlock3.scripting.parsers.generated"
-        packageName = pkgName
-
-        // We want visitors alongside listeners.
-        // The Kotlin target language is implicit, as is the file encoding (UTF-8)
-        arguments = listOf("-visitor")
-
-        // Generated files are outputted inside build/generatedAntlr/{package-name}
-        val outDir = "generatedAntlr/${pkgName.replace(".", "/")}"
-        outputDirectory =
-            layout.buildDirectory
-                .dir(outDir)
-                .get()
-                .asFile
-    }
 
 val skipIos = (findProperty("iosSkip") as? String)?.toBoolean() == true
 
@@ -77,18 +44,12 @@ kotlin {
 
     sourceSets {
         commonMain {
-            kotlin {
-                srcDir(generateKotlinGrammarSource)
-            }
             dependencies {
                 implementation(project(":core"))
                 api(libs.kotlinx.coroutines.core)
                 api(libs.kotlinx.collections.immutable)
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.kermit)
-
-                // Parsing
-                implementation(libs.antlr.kotlin.runtime)
 
                 // Lua scripting engine
                 implementation(libs.lua.kmp)

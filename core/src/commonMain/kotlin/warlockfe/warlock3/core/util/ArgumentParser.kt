@@ -2,11 +2,12 @@ package warlockfe.warlock3.core.util
 
 /**
  * Parses input into a list of strings
- *   an argument can be in quotes to have spaces in the argument
+ *   an argument can be in quotes to have spaces in the argument, or to be empty
  */
 fun parseArguments(input: String): List<String> {
     val result = mutableListOf<String>()
     var inQuotes = false
+    var hasQuotes = false
     var inEscape = false
     val current = StringBuilder()
     for (i in input.indices) {
@@ -25,14 +26,16 @@ fun parseArguments(input: String): List<String> {
             ' ' -> {
                 if (inQuotes) {
                     current.append(c)
-                } else if (current.isNotEmpty()) {
+                } else if (current.isNotEmpty() || hasQuotes) {
                     result += current.toString()
                     current.clear()
+                    hasQuotes = false
                 }
             }
 
             '"' -> {
                 inQuotes = !inQuotes
+                hasQuotes = true
             }
 
             else -> {
@@ -40,7 +43,7 @@ fun parseArguments(input: String): List<String> {
             }
         }
     }
-    if (current.isNotEmpty()) {
+    if (current.isNotEmpty() || hasQuotes) {
         result += current.toString()
     }
     return result

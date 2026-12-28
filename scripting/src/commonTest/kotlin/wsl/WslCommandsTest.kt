@@ -1,8 +1,10 @@
 package warlockfe.warlock3.scripting.wsl
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
@@ -90,6 +92,8 @@ class WslCommandsTest {
         runTest {
             val ctx = buildTestContext(backgroundScope)
             ctx.command("save", "some text")
+            assertEquals(WslString("some"), ctx.lookupVariable("s"))
+            ctx.command("save", "\"some text\"")
             assertEquals(WslString("some text"), ctx.lookupVariable("s"))
         }
 
@@ -402,6 +406,21 @@ class WslCommandsTest {
     // --- matches ---
 
     @Test
+    fun ifZeroIsFalseOnceEveryArgumentIsShiftedAway() =
+        runTest {
+            val ctx = buildTestContext(backgroundScope)
+            ctx.setScriptVariable("0", WslString("a  b"))
+            ctx.setScriptVariable("1", WslString("a"))
+            ctx.setScriptVariable("2", WslString("b"))
+            ctx.command("shift")
+            ctx.command("if_0", "var first yes")
+            ctx.command("shift")
+            ctx.command("if_0", "var second yes")
+            assertEquals(WslString("yes"), ctx.lookupVariable("first"))
+            assertNull(ctx.lookupVariable("second"))
+        }
+
+    @Test
     fun matchWithBlankTextThrows() =
         runTest {
             val ctx = buildTestContext(backgroundScope)
@@ -450,6 +469,45 @@ class WslCommandsTest {
             waiting.join()
 
             assertEquals(lines.first { "second" in it.labels }, ctx.getNextLine())
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun matchWaitTimesOutWhileTheGameIsBusy() =
+        runTest(UnconfinedTestDispatcher()) {
+            val client = FakeWarlockClient()
+            val lines = parseLines("put next\nfirst:")
+            val ctx = buildTestContext(backgroundScope, lines = lines, client = client)
+            ctx.scriptInstance.resume()
+            ctx.command("match", "first a troll")
+            backgroundScope.launch {
+                while (true) {
+                    delay(300)
+                    client.emit(ClientTextEvent("a kobold arrives", "main"))
+                }
+            }
+
+            ctx.command("matchwait", "1.5")
+
+            assertEquals(1500, currentTime)
+            assertEquals(lines[0], ctx.getNextLine(), "it should go on to the next line")
+            // The matches that ran out are gone, as they are after a match.
+            assertFailsWith<WslRuntimeException> { ctx.command("matchwait", "1") }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun matchTakesAColonAfterItsLabel() =
+        runTest(UnconfinedTestDispatcher()) {
+            val client = FakeWarlockClient()
+            val lines = parseLines("echo 1\nfirst:")
+            val ctx = buildTestContext(backgroundScope, lines = lines, client = client)
+            ctx.scriptInstance.resume()
+            ctx.command("match", "first: a troll")
+            val waiting = launch { ctx.command("matchwait", "5") }
+            client.emit(ClientTextEvent("a troll arrives", "main"))
+            waiting.join()
+            assertEquals(lines[1], ctx.getNextLine())
         }
 
     // --- highlights and names ---

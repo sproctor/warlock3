@@ -87,7 +87,9 @@ class WslScriptParseTest {
     @Test
     fun parsesIfThenElse() {
         val lines = parse("ifelse", "if 1 = 1 then echo yes\nelse echo no")
-        assertEquals(1, lines.size)
+        // The else keeps its own, empty, line, so that a line's place in the list is its number.
+        assertEquals(2, lines.size)
+        assertEquals("", lines[1].statement.commandText())
         val statement = lines[0].statement
         assertTrue(statement is WslStatement.ConditionalStatement)
         assertEquals("echo yes", (statement.ifCommand as WslStatement).commandText())
@@ -100,7 +102,7 @@ class WslScriptParseTest {
         val lines = parse("var", "echo %foo%")
         val command = lines[0].statement as WslStatement.WslCommand
         val variable = command.contents.filterIsInstance<WslCommandContent.Variable>().single()
-        assertTrue(variable.name.startsWith("foo"))
+        assertEquals("foo", variable.name)
     }
 
     @Test
@@ -122,5 +124,81 @@ class WslScriptParseTest {
         assertFailsWith<WslParseException> {
             parse("emptyexpr", "echo %{}")
         }
+    }
+
+    @Test
+    fun elseBelongsToTheIfAboveIt() {
+        val lines = parse("elsegap", "if false then echo yes\n\n# comment\nelse echo no\necho after")
+        assertNotNull((lines[0].statement as WslStatement.ConditionalStatement).elseCommand)
+        assertEquals("echo after", lines[4].statement.commandText())
+        for (script in listOf(
+            "else echo no",
+            "if false then echo a\necho b\nelse echo no",
+            "if false then echo a\nelse echo b\nelse echo c",
+        )) {
+            assertFailsWith<WslParseException>(script) { parse("badelse", script) }
+        }
+    }
+
+    @Test
+    fun syntaxErrorsSayWhereTheyAre() {
+        val errors =
+            mapOf(
+                "echo ok\nif true echo yes" to "Syntax error: line 2: expected \"then\" at: echo yes",
+                "if (1 = 1 then echo yes" to "Syntax error: line 1: expected \")\" at: then echo yes",
+                "if \"a then echo yes" to "Syntax error: line 1: expected \"\"\" at: the end of the line",
+                "if 1 = then echo yes" to "Syntax error: line 1: expected a value at: then echo yes",
+                "echo %{1 + 2" to "Syntax error: line 1: expected \"}\" at: the end of the line",
+                "echo %{1.2.3}" to "Syntax error: line 1: \"1.2.3\" is not a number at: }",
+            )
+        for ((script, message) in errors) {
+            assertEquals(message, assertFailsWith<WslParseException>(script) { parse("error", script) }.reason)
+        }
+    }
+
+    @Test
+    fun aLabelIsAnythingUpToAColon() {
+        for (label in listOf("a-b", "l'ab", "%foo", "x%foo%", "100%", "%{foo}", "(a)", "if", "else")) {
+            val alone = parse("label", "$label:").single()
+            assertEquals(listOf(label), alone.labels)
+            assertEquals("", alone.statement.commandText())
+            val withCommand = parse("label", "$label: put x").single()
+            assertEquals(listOf(label), withCommand.labels)
+            assertEquals("put x", withCommand.statement.commandText())
+        }
+    }
+
+    @Test
+    fun aColonAfterTheFirstWordDoesNotMakeALabel() {
+        for (line in listOf("put say hello:", "put a:b", "if(\"a:b\" = \"a:b\") then put x")) {
+            assertEquals(emptyList(), parse("nolabel", line).single().labels, line)
+        }
+    }
+
+    @Test
+    fun punctuationAfterAVariableIsText() {
+        fun contentsOf(line: String) = (parse("punctuation", line).single().statement as WslStatement.WslCommand).contents
+        for (after in listOf(",", ":", "!", "-")) {
+            assertEquals(
+                listOf(WslCommandContent.Text("get "), WslCommandContent.Variable("item", source = "%item"), WslCommandContent.Text(after)),
+                contentsOf("get %item$after"),
+            )
+        }
+        assertEquals(listOf(WslCommandContent.Variable("a.b", source = "%a.b%")), contentsOf("%a.b%"))
+        assertEquals(listOf(WslCommandContent.Variable("item.", source = "%item.")), contentsOf("%item."))
+    }
+
+    @Test
+    fun aCommandIsTheRestOfTheLineEvenWithElseInIt() {
+        val statement = parse("elseword", "if true then put a else put b").single().statement as WslStatement.ConditionalStatement
+        assertEquals("put a else put b", statement.ifCommand.commandText())
+        assertNull(statement.elseCommand)
+    }
+
+    @Test
+    fun readsFilesFromWindows() {
+        val lines = parse("windows", "\uFEFF# comment\r\nstart:\r\necho hi\r\n")
+        assertEquals(listOf("", "", "echo hi", ""), lines.map { it.statement.commandText() })
+        assertEquals(listOf("start"), lines[1].labels)
     }
 }
