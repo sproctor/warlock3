@@ -61,7 +61,7 @@ import kotlin.time.TimeSource
 /**
  * End-to-end benchmark for the multi-window / multi-connection lag the way a user actually hits it:
  * over the network. A loopback TCP server replays game protocol into a real [NetworkSocket] -> real
- * [WraythClient] (socket read + ANTLR protocol parse + event dispatch) -> a lean [WindowRegistry] of
+ * [WraythClient] (socket read + protocol parse + event dispatch) -> a lean [WindowRegistry] of
  * real [ComposeTextStream]s on a real [StreamWorkQueue], with a dialed-in highlight index. This
  * exercises the whole pipeline the prior in-process line-feed benchmark skipped (which was
  * producer-bound and never touched the socket or the parser).

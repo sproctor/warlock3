@@ -1,10 +1,6 @@
 package warlockfe.warlock3.wrayth.protocol
 
 import co.touchlab.kermit.Logger
-import org.antlr.v4.kotlinruntime.CharStreams
-import org.antlr.v4.kotlinruntime.CommonTokenStream
-import warlockfe.warlock3.wrayth.parsers.generated.WraythLexer
-import warlockfe.warlock3.wrayth.parsers.generated.WraythParser
 import warlockfe.warlock3.wrayth.protocol.elements.AHandler
 import warlockfe.warlock3.wrayth.protocol.elements.AppHandler
 import warlockfe.warlock3.wrayth.protocol.elements.BHandler
@@ -246,117 +242,83 @@ class WraythProtocolHandler {
             "upDownEditBox" to UpDownEditBoxHandler(),
         )
 
-    // Reused across [parseLine] calls (see the note there). Error listeners are removed so malformed
-    // game lines don't spam stderr - parseLine catches parse failures and emits a WraythParseErrorEvent.
-    private val lexer = WraythLexer(CharStreams.fromString("")).apply { removeErrorListeners() }
-    private val parser = WraythParser(CommonTokenStream(lexer)).apply { removeErrorListeners() }
-
     fun parseLine(line: String): List<WraythEvent> {
+        // Ignore lines with Wizard commands
+        if (line.startsWith('\u001C')) return emptyList()
         return try {
-            // Ignore lines with Wizard commands
-            if (line.startsWith('\u001C')) {
-                return emptyList()
-            }
-            // Reuse the lexer/parser (and their ATN simulators / DFA cache) across lines, resetting
-            // them per call, to avoid per-line allocation. Safe because parseLine is only ever called
-            // sequentially on a single connection's read loop.
-            lexer.inputStream = CharStreams.fromString(line)
-            lexer.reset()
-            parser.tokenStream = CommonTokenStream(lexer)
-            parser.reset()
-            val contents = WraythNodeVisitor.visitDocument(parser.document())
-            handleContent(contents)
+            val builder = EventBuilder()
+            WraythLineParser(line, builder).parse()
+            builder.finish()
         } catch (e: Exception) {
             logger.e(e) { "Error parsing line" }
             listOf(WraythParseErrorEvent(line))
         }
     }
 
-    private fun handleContent(contents: List<Content>): List<WraythEvent> {
-        // open/close tags must occur on the same line
-        var lineHasTags = false
-        val tagStack = ArrayDeque<OpenTag>()
-        val events = mutableListOf<WraythEvent>()
+    // Turns the tags and text of one line into events. Open/close tags must occur on the same line, so
+    // nothing here outlives it.
+    private inner class EventBuilder : MarkupListener {
+        private var lineHasTags = false
+        private val tagStack = ArrayDeque<OpenTag>()
+        private val events = mutableListOf<WraythEvent>()
 
-        fun close(tag: OpenTag): WraythEvent? = elementListeners[tag.name]?.endElement(tag.element.attributes, tag.chars.toString())
-
-        for (content in contents) {
-            when (content) {
-                is StartElement -> {
-                    lineHasTags = true
-                    val tagName = content.name
-                    tagStack.addFirst(OpenTag(tagName, content))
-                    val listener = elementListeners[tagName]
-                    if (listener != null) {
-                        listener.startElement(content)?.let {
-                            events.add(it)
-                        }
-                    } else {
-                        val firstSighting = warnOnUnknownTag(tagName)
-                        events.add(WraythUnhandledTagEvent(content.name, firstSighting))
-                    }
-                }
-
-                is EndElement -> {
-                    // This is ugly. It's inherently a bit complicated because we're working around protocol bugs.
-                    // 0: <tag></tag> - all good! - <tag></tag>
-                    // 1: </tag> - ignored
-                    // 2: <foo></bar></foo> - </bar> is ignored: <foo></foo>
-                    // 3: <foo><bar></foo> - <bar> is closed (ha!): <foo><bar></bar></foo>
-                    // 4: <foo><bar></foo></bar> - first rule 3 is applied, then rule 1
-                    // 5: <foo> - handled after the event loop: <foo></foo>
-                    lineHasTags = true
-                    val topOfStack =
-                        tagStack.firstOrNull()
-                            ?: continue // rule #1
-                    val tagName = content.name
-                    if (topOfStack.name != tagName) {
-                        logger.e {
-                            "Received end element ($tagName) does not match element on the top of the stack (${topOfStack.name})!"
-                        }
-                        if (tagStack.any { it.name == tagName }) {
-                            while (tagName != tagStack.first().name) {
-                                // close excess tags - rule #3
-                                close(tagStack.removeFirst())?.let { events.add(it) }
-                            }
-                        } else {
-                            // ignore unmatched end tag - rule #2
-                            continue
-                        }
-                    }
-                    // The matched tag is now on top; it comes off the stack as it closes - rules #0 and #3
-                    close(tagStack.removeFirst())?.let { events.add(it) }
-                }
-
-                is CharData -> {
-                    var charEvent: WraythEvent? = null
-
-                    // Go through the stack until someone handles these characters,
-                    //   otherwise use the default handler
-                    for (tag in tagStack) {
-                        val event = elementListeners[tag.name]?.characters(content.data)
-                        if (event != null) {
-                            charEvent = event
-                            // Accumulate the consumed text so the tag's endElement can use it.
-                            tag.chars.append(content.data)
-                            break
-                        }
-                    }
-                    if (charEvent != null) {
-                        events.add(charEvent)
-                    } else {
-                        events.add(WraythDataReceivedEvent(content.data))
-                    }
-                }
+        override fun startTag(element: StartElement) {
+            lineHasTags = true
+            tagStack.addFirst(OpenTag(element))
+            val listener = elementListeners[element.name]
+            if (listener != null) {
+                add(listener.startElement(element))
+            } else {
+                add(WraythUnhandledTagEvent(element.name, firstSighting = warnOnUnknownTag(element.name)))
             }
         }
-        // Close remaining open tags - rule #5
-        while (tagStack.isNotEmpty()) {
-            close(tagStack.removeFirst())?.let { events.add(it) }
+
+        // This is ugly. It's inherently a bit complicated because we're working around protocol bugs.
+        // 0: <tag></tag> - all good! - <tag></tag>
+        // 1: </tag> - ignored
+        // 2: <foo></bar></foo> - </bar> is ignored: <foo></foo>
+        // 3: <foo><bar></foo> - <bar> is closed (ha!): <foo><bar></bar></foo>
+        // 4: <foo><bar></foo></bar> - first rule 3 is applied, then rule 1
+        // 5: <foo> - handled in finish(): <foo></foo>
+        override fun endTag(name: String) {
+            lineHasTags = true
+            val topOfStack = tagStack.firstOrNull() ?: return // rule #1
+            if (topOfStack.name != name) {
+                logger.e { "Received end element ($name) does not match element on the top of the stack (${topOfStack.name})!" }
+                if (tagStack.none { it.name == name }) return // rule #2
+                while (tagStack.first().name != name) closeTopTag() // rule #3
+            }
+            closeTopTag()
         }
-        // If a line has tags, ignore it when it has no text
-        events.add(WraythEolEvent(ignoreWhenBlank = lineHasTags))
-        return events
+
+        override fun text(text: String) {
+            // Go through the stack until someone handles these characters,
+            //   otherwise use the default handler
+            for (tag in tagStack) {
+                val event = elementListeners[tag.name]?.characters(text) ?: continue
+                // Accumulate the consumed text so the tag's endElement can use it.
+                tag.text += text
+                add(event)
+                return
+            }
+            add(WraythDataReceivedEvent(text))
+        }
+
+        fun finish(): List<WraythEvent> {
+            while (tagStack.isNotEmpty()) closeTopTag() // rule #5
+            // If a line has tags, ignore it when it has no text
+            add(WraythEolEvent(ignoreWhenBlank = lineHasTags))
+            return events
+        }
+
+        private fun closeTopTag() {
+            val tag = tagStack.removeFirst()
+            add(elementListeners[tag.name]?.endElement(tag.element.attributes, tag.text))
+        }
+
+        private fun add(event: WraythEvent?) {
+            if (event != null) events.add(event)
+        }
     }
 }
 
@@ -379,13 +341,13 @@ interface ElementListener {
 }
 
 // The state needed to close an open tag, tracked by the handler (not the element listeners) so the
-// shared listener instances stay stateless: the tag name, its start element (for attributes), and the
-// character data accumulated inside it.
+// shared listener instances stay stateless: its start element (for attributes), and the character data
+// accumulated inside it.
 private class OpenTag(
-    val name: String,
     val element: StartElement,
 ) {
-    val chars = StringBuilder()
+    val name get() = element.name
+    var text = ""
 }
 
 abstract class BaseElementListener : ElementListener {
