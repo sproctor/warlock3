@@ -33,7 +33,6 @@ open class WslParseException(
 
 data class WslLine(
     val lineNumber: Int,
-    /** The labels as written: a variable in one is not filled in. */
     val labels: List<String>,
     val statement: WslStatement,
 )
