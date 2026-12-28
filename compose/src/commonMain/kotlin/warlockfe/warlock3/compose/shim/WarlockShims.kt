@@ -129,7 +129,8 @@ expect fun WarlockTextField(
 
 /**
  * A [WarlockTextField] for a form, with [label] naming it whether or not it is empty. [error] says
- * what is wrong with its text, or is null when nothing is.
+ * what is wrong with its text, or is null when nothing is. [hint] is a remark on text that is fine,
+ * shown when there is no error.
  */
 @Composable
 expect fun WarlockLabeledTextField(
@@ -137,6 +138,7 @@ expect fun WarlockLabeledTextField(
     label: String,
     modifier: Modifier = Modifier,
     error: String? = null,
+    hint: String? = null,
 )
 
 /**
@@ -181,7 +183,7 @@ expect fun WarlockScrollableColumn(
 )
 
 /**
- * A dialog holding a form: its fields, laid out in a column, over a Cancel button and one that
+ * A dialog holding a form: its fields, laid out in a column that scrolls, over a Cancel button and one that
  * submits it. [desktopSize] is the size its window opens at on desktop; on mobile it fits its content.
  */
 @Composable

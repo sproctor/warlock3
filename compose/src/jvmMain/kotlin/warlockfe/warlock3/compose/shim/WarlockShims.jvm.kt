@@ -142,10 +142,11 @@ actual fun WarlockLabeledTextField(
     label: String,
     modifier: Modifier,
     error: String?,
+    hint: String?,
 ) {
     LabeledField(label, modifier) {
         WarlockTextField(state = state, modifier = Modifier.fillMaxWidth())
-        error?.let { Text(it) }
+        (error ?: hint)?.let { Text(it) }
     }
 }
 

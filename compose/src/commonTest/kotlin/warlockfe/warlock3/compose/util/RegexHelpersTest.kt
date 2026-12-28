@@ -22,4 +22,17 @@ class RegexHelpersTest {
         assertTrue(!message.isNullOrBlank())
         assertEquals(thrown?.message, message)
     }
+
+    @Test
+    fun groupsAreCountedAlongWithTheWholeMatch() {
+        assertEquals(1, regexGroupCount(""))
+        assertEquals(1, regexGroupCount("orc"))
+        assertEquals(3, regexGroupCount("(an?) (orc|kobold)"))
+        assertEquals(2, regexGroupCount("(?:an?) (orc)|troll"))
+    }
+
+    @Test
+    fun anInvalidPatternHasOnlyTheWholeMatch() {
+        assertEquals(1, regexGroupCount("(an?) (orc"))
+    }
 }

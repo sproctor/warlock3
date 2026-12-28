@@ -7,8 +7,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import warlockfe.warlock3.compose.crash.CrashReporting
 import warlockfe.warlock3.compose.ui.settings.AliasView
 import warlockfe.warlock3.compose.ui.settings.AlterationsView
+import warlockfe.warlock3.compose.ui.settings.HighlightsView
 import warlockfe.warlock3.compose.ui.settings.IgnoresView
 import warlockfe.warlock3.compose.ui.settings.MacrosView
+import warlockfe.warlock3.compose.ui.settings.NamesView
 import warlockfe.warlock3.compose.ui.settings.PresetsView
 import warlockfe.warlock3.compose.ui.settings.ProvideSettingsViewModelStore
 import warlockfe.warlock3.compose.ui.settings.SettingsPage
@@ -81,14 +83,14 @@ private fun SettingsPageContent(
             }
 
             SettingsPage.Highlights -> {
-                DesktopHighlightsView(
+                HighlightsView(
                     viewModel = viewModel { settingsViewModelFactory.highlights(currentCharacter) },
                     allCharacters = characters,
                 )
             }
 
             SettingsPage.Names -> {
-                DesktopNamesView(
+                NamesView(
                     viewModel = viewModel { settingsViewModelFactory.names(currentCharacter) },
                     allCharacters = characters,
                 )

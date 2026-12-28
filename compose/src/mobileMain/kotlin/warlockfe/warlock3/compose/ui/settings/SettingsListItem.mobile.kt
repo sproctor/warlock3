@@ -23,9 +23,11 @@ actual fun SettingsListItem(
     onDelete: () -> Unit,
     modifier: Modifier,
     supporting: String?,
+    leading: (@Composable () -> Unit)?,
 ) {
     ListItem(
         modifier = modifier.bleedIntoPageMargin(),
+        leadingContent = leading,
         supportingContent = supporting?.let { @Composable { Text(it) } },
         trailingContent = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
