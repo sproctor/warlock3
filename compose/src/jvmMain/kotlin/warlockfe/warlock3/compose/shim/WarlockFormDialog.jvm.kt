@@ -34,7 +34,7 @@ actual fun WarlockFormDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Takes the leftover height, so the buttons stay at the bottom whatever the fields need.
-            Column(
+            WarlockScrollableColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,

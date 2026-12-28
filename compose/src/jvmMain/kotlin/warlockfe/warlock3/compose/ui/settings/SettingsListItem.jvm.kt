@@ -18,9 +18,11 @@ actual fun SettingsListItem(
     onDelete: () -> Unit,
     modifier: Modifier,
     supporting: String?,
+    leading: (@Composable () -> Unit)?,
 ) {
     WarlockListItem(
         modifier = modifier,
+        leading = leading,
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 WarlockOutlinedButton(onClick = onEdit, text = "Edit")
