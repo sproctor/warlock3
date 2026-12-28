@@ -76,8 +76,10 @@ import warlockfe.warlock3.core.prefs.repositories.VariableRepository
 import warlockfe.warlock3.core.prefs.repositories.WindowSettingsRepository
 import warlockfe.warlock3.core.prefs.snapshot.openVersionedDatabase
 import warlockfe.warlock3.core.script.HttpMudScriptFetcher
+import warlockfe.warlock3.core.script.HttpScriptRepositoryFetcher
 import warlockfe.warlock3.core.script.MudScriptStore
 import warlockfe.warlock3.core.script.ScriptManagerFactory
+import warlockfe.warlock3.core.script.ScriptRepositoryManager
 import warlockfe.warlock3.core.sge.SgeClient
 import warlockfe.warlock3.core.sge.SgeClientFactory
 import warlockfe.warlock3.core.text.StyleDefinition
@@ -186,11 +188,30 @@ class AppContainer private constructor(
     val clientSettings =
         ClientSettingRepository(database.clientSettingDao(), clientConfigStore, warlockDirs, settingsProblems)
     val loggingRepository = LoggingRepository(clientSettings, externalScope)
+
+    /**
+     * Downloads scripts from the user's repositories. Unlike [mudScriptStore]'s, its client follows
+     * redirects (https ones only, as ktor does): the user chose the address, and a repository that
+     * was renamed redirects.
+     */
+    val scriptRepositoryManager =
+        ScriptRepositoryManager(
+            root = Path(warlockDirs.dataDir, ScriptRepositoryManager.DIRECTORY),
+            clientConfigStore = clientConfigStore,
+            fileSystem = fileSystem,
+            fetcher = { url, maxBytes -> scriptRepositoryFetcher.fetch(url, maxBytes) },
+            ioDispatcher = ioDispatcher,
+        )
+    private val scriptRepositoryFetcher by lazy {
+        // A script's maps can be megabytes, over a slow phone connection.
+        HttpScriptRepositoryFetcher(HttpClient(CIO) { install(HttpTimeout) { requestTimeoutMillis = 120_000 } })
+    }
     val scriptDirRepository =
         ScriptDirRepository(
             scriptDirDao = database.scriptDirDao(),
             warlockDirs = warlockDirs,
             settingsProblems = settingsProblems,
+            downloadedScriptDirs = scriptRepositoryManager::scriptDirs,
         )
     val characterSettingsRepository =
         CharacterSettingsRepository(
@@ -277,6 +298,7 @@ class AppContainer private constructor(
         // Pick up external edits and writes from other app instances for the app's life.
         characterConfigStore.startWatching(externalScope)
         clientConfigStore.startWatching(externalScope)
+        externalScope.launch { scriptRepositoryManager.autoUpdate() }
     }
 
     private val scriptEngineRepository =
@@ -425,6 +447,7 @@ class AppContainer private constructor(
             characterSettingsRepository = characterSettingsRepository,
             clientSettingRepository = clientSettings,
             scriptDirRepository = scriptDirRepository,
+            scriptRepositoryManager = scriptRepositoryManager,
             variableRepository = variableRepository,
             macroRepository = macroRepository,
             highlightRepository = highlightRepository,

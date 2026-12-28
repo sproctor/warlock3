@@ -24,11 +24,16 @@ class WarlockScriptEngineRepositoryImpl(
         scriptManager: ScriptManager,
     ): ScriptLaunchResult {
         val matchedFiles = mutableListOf<Pair<WarlockScriptEngine, Path>>()
-        for (engine in engines) {
-            for (scriptDir in scriptDirRepository.getMappedScriptDirs(characterId)) {
-                if (fileSystem.exists(scriptDir)) {
-                    fileSystem
-                        .list(scriptDir)
+        // Each folder, then its scripts/ subfolder: a clone of a scripts repository keeps its
+        // runnable scripts there, beside the libraries in lib/.
+        val folders = scriptDirRepository.getMappedScriptDirs(characterId).flatMap { listOf(it, Path(it, "scripts")) }
+        // The first folder that has the script wins, whatever language it is in, so the user's own
+        // is run rather than a downloaded one.
+        for (scriptDir in folders) {
+            if (fileSystem.exists(scriptDir)) {
+                val files = fileSystem.list(scriptDir)
+                for (engine in engines) {
+                    files
                         .filter { file ->
                             engine.extensions.any { extension ->
                                 file.extension.equals(extension, ignoreCase = true) &&

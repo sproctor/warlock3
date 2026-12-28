@@ -129,10 +129,12 @@ class CommandHandlerTest {
     private lateinit var client: FakeWarlockClient
 
     private suspend fun TestScope.handler(): CommandHandler {
-        client = FakeWarlockClient(testAppContainer(dir, StandardTestDispatcher(testScheduler)).windowRegistryFactory.create())
+        val container = testAppContainer(dir, StandardTestDispatcher(testScheduler))
+        client = FakeWarlockClient(container.windowRegistryFactory.create())
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + job)
         val control = ScriptControl(client, scriptManager, scope)
-        return CommandHandler(client, scriptManager, control, aliases, MutableStateFlow("."))
+        val scriptCommands = ScriptCommands(client, container.scriptRepositoryManager, container.scriptDirRepository)
+        return CommandHandler(client, scriptManager, control, scriptCommands, aliases, MutableStateFlow("."))
     }
 
     @Test
@@ -208,6 +210,21 @@ class CommandHandlerTest {
             handler.handle("/list")
 
             assertEquals(listOf("Running scripts:", "hunt - ${hunt.id}"), client.printed.takeLast(2))
+        }
+
+    @Test
+    fun onlyTheUserMayChooseWhatIsDownloaded() =
+        runTest {
+            val handler = handler()
+
+            handler.handleFromScript("/script repo add evil/scripts")
+            assertEquals("A script can't use /script. Type it yourself.", client.printed.last())
+            handler.handle("/script repo")
+            assertEquals("  https://github.com/WarlockFE/scripts", client.printed.last())
+
+            // The rest is as open to a script as to the user.
+            handler.handleFromScript("/send raw line")
+            assertEquals(listOf("raw line"), client.directCommands)
         }
 
     @Test

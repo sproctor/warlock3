@@ -327,6 +327,20 @@ fun GeneralSettingsView(
 
             Spacer(Modifier.height(16.dp))
 
+            Text("Script repositories", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(8.dp))
+            val scriptRepositories by viewModel.scriptRepositories.collectAsState()
+            val autoUpdateScripts by viewModel.autoUpdateScripts.collectAsState()
+            ScriptRepositoriesSection(
+                repositories = scriptRepositories,
+                autoUpdate = autoUpdateScripts,
+                onAdd = viewModel::addScriptRepository,
+                onRemove = viewModel::removeScriptRepository,
+                onAutoUpdateChange = viewModel::putAutoUpdateScripts,
+            )
+
+            Spacer(Modifier.height(16.dp))
+
             val currentTheme by viewModel.theme.collectAsState()
             Text("Select theme")
             Column(Modifier.selectableGroup()) {

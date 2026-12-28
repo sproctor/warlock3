@@ -80,10 +80,12 @@ import warlockfe.warlock3.core.prefs.repositories.MacroRepository
 import warlockfe.warlock3.core.prefs.repositories.PresetRepository
 import warlockfe.warlock3.core.prefs.repositories.ProgressBarSettingRepository
 import warlockfe.warlock3.core.prefs.repositories.SCRIPT_COMMAND_PREFIX_KEY
+import warlockfe.warlock3.core.prefs.repositories.ScriptDirRepository
 import warlockfe.warlock3.core.prefs.repositories.VariableRepository
 import warlockfe.warlock3.core.prefs.repositories.WindowSettingsRepository
 import warlockfe.warlock3.core.script.MudScriptStore
 import warlockfe.warlock3.core.script.ScriptManager
+import warlockfe.warlock3.core.script.ScriptRepositoryManager
 import warlockfe.warlock3.core.text.Alias
 import warlockfe.warlock3.core.text.FontConfig
 import warlockfe.warlock3.core.text.StyleDefinition
@@ -95,7 +97,7 @@ import kotlin.time.Instant
 /**
  * One connected game's screen. The parts with state of their own live in their own classes, which
  * this one owns and wires together: [CommandHistory], [WindowFinder], [MacroRunner],
- * [CommandHandler], [ScriptControl], [ScriptLauncher], [GameWindows], [PhoneTabs] and [DockLayoutStore].
+ * [CommandHandler], [ScriptCommands], [ScriptControl], [ScriptLauncher], [GameWindows], [PhoneTabs] and [DockLayoutStore].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GameViewModel(
@@ -114,6 +116,8 @@ class GameViewModel(
     commandHistoryRepository: CommandHistoryRepository,
     private val connectionRepository: ConnectionRepository,
     mudScriptStore: MudScriptStore,
+    scriptRepositoryManager: ScriptRepositoryManager,
+    scriptDirRepository: ScriptDirRepository,
     private val ioDispatcher: CoroutineDispatcher,
     private val reconnectAction: (suspend () -> Unit)? = null,
     // Told the names of the scripts a reconnect stopped, once the game that replaced this one is up.
@@ -359,7 +363,15 @@ class GameViewModel(
 
     private val scripts = ScriptControl(client, scriptManager, viewModelScope)
 
-    private val commands = CommandHandler(client, scriptManager, scripts, aliases, scriptCommandPrefix)
+    private val commands =
+        CommandHandler(
+            client = client,
+            scriptManager = scriptManager,
+            scripts = scripts,
+            scriptCommands = ScriptCommands(client, scriptRepositoryManager, scriptDirRepository),
+            aliases = aliases,
+            scriptCommandPrefix = scriptCommandPrefix,
+        )
 
     private val launcher = ScriptLauncher(client, scriptManager, mudScriptStore, commands, viewModelScope, ioDispatcher)
 
