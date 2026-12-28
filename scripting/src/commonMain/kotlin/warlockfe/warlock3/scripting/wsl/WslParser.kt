@@ -134,9 +134,8 @@ private class WslLineParser(
         return name
     }
 
-    // A "." can be in a name but not end it: "get %item." is a sentence.
     private fun name(): String? {
-        val name = line.substring(pos).takeWhile(::isNameChar).trimEnd('.')
+        val name = line.substring(pos).takeWhile(::isNameChar)
         pos += name.length
         return name.ifEmpty { null }
     }

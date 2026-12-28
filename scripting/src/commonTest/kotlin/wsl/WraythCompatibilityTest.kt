@@ -31,6 +31,10 @@ class WraythCompatibilityTest {
             "put %nope%" to "%nope%",
             "put %nope x" to "%nope x",
             "put %1foo" to "%1foo",
+            "put %foo%." to "bar.",
+            "put %foo." to "%foo.",
+            "put %foo.%" to "%foo.%",
+            "setvariable foo. dotted\nput %foo. x\nput %foo.%\nput %foo%" to "dotted x\ndotted\nbar",
             "put %4 | %9 | %c | %s |" to "|  | 0 |  |",
         )
 

@@ -178,13 +178,14 @@ class WslScriptParseTest {
     @Test
     fun punctuationAfterAVariableIsText() {
         fun contentsOf(line: String) = (parse("punctuation", line).single().statement as WslStatement.WslCommand).contents
-        for (after in listOf(".", ",", "...", ":")) {
+        for (after in listOf(",", ":", "!", "-")) {
             assertEquals(
                 listOf(WslCommandContent.Text("get "), WslCommandContent.Variable("item", source = "%item"), WslCommandContent.Text(after)),
                 contentsOf("get %item$after"),
             )
         }
         assertEquals(listOf(WslCommandContent.Variable("a.b", source = "%a.b%")), contentsOf("%a.b%"))
+        assertEquals(listOf(WslCommandContent.Variable("item.", source = "%item.")), contentsOf("%item."))
     }
 
     @Test
