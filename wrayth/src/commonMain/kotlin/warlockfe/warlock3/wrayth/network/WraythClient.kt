@@ -2,7 +2,6 @@ package warlockfe.warlock3.wrayth.network
 
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
-import com.eygraber.uri.Uri
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -139,7 +138,6 @@ import warlockfe.warlock3.wrayth.util.WraythCmd
 import warlockfe.warlock3.wrayth.util.WraythStreamWindow
 import warlockfe.warlock3.wrayth.util.applyObjectives
 import warlockfe.warlock3.wrayth.util.pulseTimerObjects
-import warlockfe.warlock3.wrayth.util.resolve
 import kotlin.math.max
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -148,8 +146,6 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
-
-private val baseUri = Uri.parse("https://www.play.net/")
 
 /** The game's own name for its World Events window. */
 private const val WORLD_EVENTS_WINDOW = "worldEvents"
@@ -816,12 +812,9 @@ class WraythClient(
             }
 
             is WraythOpenUrlEvent -> {
-                try {
-                    val url = resolve(baseUri, Uri.parse(event.url))
-                    notifyListeners(ClientOpenUrlEvent(url))
-                } catch (_: Exception) {
-                    // Silently ignore exceptions
-                }
+                // The game sends paths on its own site
+                val url = if (event.url.startsWith('/')) "https://www.play.net${event.url}" else event.url
+                notifyListeners(ClientOpenUrlEvent(url))
             }
 
             is WraythUpdateVerbsEvent -> {

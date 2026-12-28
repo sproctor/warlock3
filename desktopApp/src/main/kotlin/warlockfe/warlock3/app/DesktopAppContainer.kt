@@ -48,6 +48,7 @@ internal fun openDesktopAppContainer(
                     warlockDirs = warlockDirs,
                     fileSystem = SystemFileSystem,
                     soundPlayer = DesktopSoundPlayer(warlockDirs),
+                    openUrl = ::openUrl,
                     warlockProxyFactory = { JavaProxy(it) },
                     crashReporting = crashReporting,
                 ),

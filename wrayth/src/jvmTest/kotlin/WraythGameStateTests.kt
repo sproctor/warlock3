@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.files.SystemFileSystem
 import warlockfe.warlock3.core.client.ClientEvent
+import warlockfe.warlock3.core.client.ClientOpenUrlEvent
 import warlockfe.warlock3.core.client.ClientOpenWindowEvent
 import warlockfe.warlock3.core.client.ClientWindowInfoEvent
 import warlockfe.warlock3.core.prefs.SettingsProblems
@@ -182,6 +183,19 @@ class WraythGameStateTests {
         run("<mode id=\"GAME\"/>", events = events)
         val announced = synchronized(events) { events.filterIsInstance<ClientWindowInfoEvent>().map { it.info.name } }
         assertEquals(listOf("warlockscripts", "scriptoutput", "debug"), announced.take(3))
+    }
+
+    @Test
+    fun aLinkThatIsOnlyAPathOpensOnPlayNet() {
+        val events = mutableListOf<ClientEvent>()
+        run(
+            "<mode id=\"GAME\"/>",
+            "<LaunchURL src=\"/gs4/play/cm/loader.asp?uname=X&amp;time=1:2\"/>",
+            "<LaunchURL src=\"https://example.com/page\"/>",
+            events = events,
+        )
+        val urls = synchronized(events) { events.filterIsInstance<ClientOpenUrlEvent>().map { it.url } }
+        assertEquals(listOf("https://www.play.net/gs4/play/cm/loader.asp?uname=X&time=1:2", "https://example.com/page"), urls)
     }
 
     private fun run(

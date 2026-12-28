@@ -44,6 +44,7 @@ suspend fun testAppContainer(
     ioDispatcher: CoroutineDispatcher,
     warlockProxyFactory: WarlockProxy.Factory = WarlockProxy.Factory { throw UnsupportedOperationException() },
     parentJob: Job? = null,
+    openUrl: (String) -> Unit = {},
 ): AppContainer {
     val ownJob = if (parentJob == null) Job() else null
     val job = parentJob ?: ownJob!!
@@ -63,6 +64,7 @@ suspend fun testAppContainer(
                         object : SoundPlayer {
                             override suspend fun playSound(filename: String): String? = null
                         },
+                    openUrl = openUrl,
                     warlockProxyFactory = warlockProxyFactory,
                     crashReporting =
                         CrashReporting(

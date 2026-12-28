@@ -98,9 +98,10 @@ import warlockfe.warlock3.wrayth.util.CommandListStore
 
 /**
  * What a platform's entry point supplies to [AppContainer.open]: where things live, and the few
- * pieces that genuinely differ by platform -- how sound is played and how a proxy subprocess is
- * launched.
+ * pieces that genuinely differ by platform -- how sound is played, how a web link is opened and how
+ * a proxy subprocess is launched.
  *
+ * @param openUrl opens a web link in the user's browser, or does nothing if it can't.
  * @param crashReporting built by the entry point before the container, so the user's
  *   crash-reporting choice is in effect before anything in the container can fail.
  * @param parentJob the job the container's background work runs under, for a host that wants to
@@ -110,6 +111,7 @@ class AppPlatform(
     val warlockDirs: WarlockDirs,
     val fileSystem: FileSystem,
     val soundPlayer: SoundPlayer,
+    val openUrl: (String) -> Unit,
     val warlockProxyFactory: WarlockProxy.Factory,
     val crashReporting: CrashReporting,
     val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -134,6 +136,7 @@ class AppContainer private constructor(
     /** Held here so the UI can reach it; see [AppPlatform.crashReporting]. */
     val crashReporting = platform.crashReporting
     internal val ioDispatcher = platform.ioDispatcher
+    internal val openUrl = platform.openUrl
 
     val externalScope = CoroutineScope(SupervisorJob(platform.parentJob) + ioDispatcher)
 

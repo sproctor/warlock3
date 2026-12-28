@@ -48,7 +48,7 @@ import warlockfe.warlock3.compose.ui.window.WindowUiState
 import warlockfe.warlock3.compose.util.SafeClipboard
 import warlockfe.warlock3.compose.util.clipEntryOf
 import warlockfe.warlock3.compose.util.insertReplacingSelection
-import warlockfe.warlock3.compose.util.openUrl
+import warlockfe.warlock3.compose.util.isWebLink
 import warlockfe.warlock3.compose.util.plainText
 import warlockfe.warlock3.core.client.ClientCloseWindowEvent
 import warlockfe.warlock3.core.client.ClientCompassEvent
@@ -114,6 +114,7 @@ class GameViewModel(
     commandHistoryRepository: CommandHistoryRepository,
     private val connectionRepository: ConnectionRepository,
     mudScriptStore: MudScriptStore,
+    private val openUrl: (String) -> Unit,
     private val ioDispatcher: CoroutineDispatcher,
     private val reconnectAction: (suspend () -> Unit)? = null,
     // Told the names of the scripts a reconnect stopped, once the game that replaced this one is up.
@@ -451,7 +452,7 @@ class GameViewModel(
     private fun handleClientEvent(event: ClientEvent) {
         when (event) {
             is ClientCompassEvent -> _compassState.value = event.directions.toSet()
-            is ClientOpenUrlEvent -> openUrl(event.url)
+            is ClientOpenUrlEvent -> if (isWebLink(event.url)) openUrl(event.url)
             is ClientOpenWindowEvent -> gameWindows.openFromGame(name = event.name)
             is ClientCloseWindowEvent -> gameWindows.closeFromGame(event.name)
             is ClientWindowInfoEvent -> gameWindows.onWindowInfo(event.info)
