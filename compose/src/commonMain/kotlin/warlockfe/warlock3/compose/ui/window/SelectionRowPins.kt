@@ -152,8 +152,8 @@ internal class SelectionRowPins(
 
     /**
      * A gesture ended with nothing anchored anywhere - no focus to keep a collapsed click alive, no
-     * selected text - so nothing can reference the rows, and the pins a consumed press took (the
-     * scrollbar's, say) would otherwise have no other way out.
+     * selected text - so nothing can reference the rows, and the pins its press took would otherwise
+     * have no other way out.
      */
     fun releaseUnlessAnchored() {
         if (!containerFocused && state.selectedTexts.isEmpty()) {
@@ -228,21 +228,22 @@ internal fun rememberSelectionRowPins(
  *
  * Only a mouse press replaces the pins: for a mouse, an unconsumed primary press always restarts
  * the selection, while on touch a press may just be the start of a scroll fling, so touch presses
- * only add.
+ * only add. A consumed mouse press without shift, such as one on the scrollbar, cannot anchor
+ * anything, so it leaves the pins alone: adding to them would hold every page the scrollbar visits,
+ * for the buffer trim to clear a selection anchored elsewhere.
  */
 internal fun Modifier.pinSelectionRows(rowPins: SelectionRowPins): Modifier =
     onFocusChanged { rowPins.containerFocused = it.hasFocus }
         .onEachPointerEvent(pass = PointerEventPass.Final, key = rowPins) { event ->
             when (event.type) {
                 PointerEventType.Press -> {
-                    val freshMouseSelection =
-                        event.changes.all { it.type == PointerType.Mouse && !it.isConsumed } &&
-                            event.buttons.isPrimaryPressed &&
-                            !event.keyboardModifiers.isShiftPressed
-                    if (freshMouseSelection) {
-                        rowPins.selectionReplaced()
-                    } else {
-                        rowPins.pinComposedRows()
+                    val isMouse = event.changes.all { it.type == PointerType.Mouse }
+                    val isShiftPressed = event.keyboardModifiers.isShiftPressed
+                    val isConsumed = event.changes.any { it.isConsumed }
+                    when {
+                        isMouse && isConsumed && !isShiftPressed -> Unit
+                        isMouse && event.buttons.isPrimaryPressed && !isShiftPressed -> rowPins.selectionReplaced()
+                        else -> rowPins.pinComposedRows()
                     }
                 }
 
