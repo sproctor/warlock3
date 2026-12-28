@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Text
+import warlockfe.warlock3.compose.shim.LocalScrollbarMargin
 import warlockfe.warlock3.compose.shim.WarlockButton
 import warlockfe.warlock3.compose.shim.WarlockDialog
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
@@ -114,12 +116,15 @@ private fun DiffPane(
             if (content == null) {
                 Text(deletedText)
             } else {
-                WarlockScrollableColumn(Modifier.fillMaxSize()) {
-                    Text(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        text = content,
-                        fontFamily = FontFamily.Monospace,
-                    )
+                // The scrollbar belongs inside this box's border, not in the dialog's margin.
+                CompositionLocalProvider(LocalScrollbarMargin provides 0.dp) {
+                    WarlockScrollableColumn(Modifier.fillMaxSize()) {
+                        Text(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            text = content,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
                 }
             }
         }
