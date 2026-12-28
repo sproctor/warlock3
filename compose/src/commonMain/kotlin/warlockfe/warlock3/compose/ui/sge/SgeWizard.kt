@@ -69,7 +69,7 @@ fun SgeWizard(
             }
 
             is SgeViewState.SgeError -> {
-                SgeErrorView(currentState.error, backPressed = { viewModel.goBack() })
+                SgeErrorView(currentState.error, backPressed = { if (!viewModel.goBack()) onCancel() })
             }
 
             is SgeViewState.SgeConnectingToGame -> {}
