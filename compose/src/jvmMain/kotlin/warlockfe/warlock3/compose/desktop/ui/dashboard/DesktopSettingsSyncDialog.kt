@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Text
 import warlockfe.warlock3.compose.shim.LocalScrollbarMargin
-import warlockfe.warlock3.compose.shim.ScrollbarMargin
 import warlockfe.warlock3.compose.shim.WarlockButton
 import warlockfe.warlock3.compose.shim.WarlockDialog
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
@@ -118,7 +117,7 @@ private fun DiffPane(
                 Text(deletedText)
             } else {
                 // The scrollbar belongs inside this box's border, not in the dialog's margin.
-                CompositionLocalProvider(LocalScrollbarMargin provides ScrollbarMargin.None) {
+                CompositionLocalProvider(LocalScrollbarMargin provides 0.dp) {
                     WarlockScrollableColumn(Modifier.fillMaxSize()) {
                         Text(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),

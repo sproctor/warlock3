@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,7 +58,7 @@ fun WarlockDialog(
                             .fillMaxSize()
                             .padding(WarlockDialogMargin),
                 ) {
-                    ScrollbarsInWindowMargin(WarlockDialogMargin, content)
+                    CompositionLocalProvider(LocalScrollbarMargin provides WarlockDialogMargin, content = content)
                 }
             }
         }
