@@ -5,11 +5,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import warlockfe.warlock3.compose.crash.CrashReporting
+import warlockfe.warlock3.compose.ui.settings.AliasView
+import warlockfe.warlock3.compose.ui.settings.AlterationsView
+import warlockfe.warlock3.compose.ui.settings.IgnoresView
 import warlockfe.warlock3.compose.ui.settings.PresetsView
 import warlockfe.warlock3.compose.ui.settings.ProvideSettingsViewModelStore
 import warlockfe.warlock3.compose.ui.settings.SettingsPage
 import warlockfe.warlock3.compose.ui.settings.SettingsViewModel
 import warlockfe.warlock3.compose.ui.settings.SettingsViewModelFactory
+import warlockfe.warlock3.compose.ui.settings.VariablesView
 import warlockfe.warlock3.compose.ui.settings.WindowSettingsLiveContext
 import warlockfe.warlock3.compose.ui.settings.WindowsView
 import warlockfe.warlock3.core.client.GameCharacter
@@ -62,7 +66,7 @@ private fun SettingsPageContent(
             }
 
             SettingsPage.Variables -> {
-                DesktopVariablesView(
+                VariablesView(
                     viewModel = viewModel { settingsViewModelFactory.variables(currentCharacter) },
                     characters = characters,
                 )
@@ -90,7 +94,7 @@ private fun SettingsPageContent(
             }
 
             SettingsPage.Ignores -> {
-                DesktopIgnoresView(
+                IgnoresView(
                     viewModel = viewModel { settingsViewModelFactory.ignores(currentCharacter) },
                     allCharacters = characters,
                 )
@@ -113,14 +117,14 @@ private fun SettingsPageContent(
             }
 
             SettingsPage.Aliases -> {
-                DesktopAliasView(
+                AliasView(
                     viewModel = viewModel { settingsViewModelFactory.aliases(currentCharacter) },
                     allCharacters = characters,
                 )
             }
 
             SettingsPage.Alterations -> {
-                DesktopAlterationsView(
+                AlterationsView(
                     viewModel = viewModel { settingsViewModelFactory.alterations(currentCharacter) },
                     allCharacters = characters,
                 )

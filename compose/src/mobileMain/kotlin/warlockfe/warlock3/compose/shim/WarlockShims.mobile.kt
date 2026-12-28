@@ -2,17 +2,21 @@ package warlockfe.warlock3.compose.shim
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
@@ -37,11 +41,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import warlockfe.warlock3.compose.components.DropdownSelect
+import warlockfe.warlock3.compose.components.RadioRow
 import warlockfe.warlock3.compose.components.ScrollableColumn
 
 actual val warlockContentColor: Color
@@ -138,6 +144,16 @@ actual fun WarlockCheckboxRow(
 }
 
 @Composable
+actual fun WarlockRadioRow(
+    selected: Boolean,
+    onClick: () -> Unit,
+    text: String,
+    modifier: Modifier,
+) {
+    RadioRow(selected = selected, onClick = onClick, text = text, modifier = modifier)
+}
+
+@Composable
 actual fun <T> WarlockDropdownSelect(
     items: List<T>,
     selected: T?,
@@ -189,8 +205,16 @@ actual fun WarlockLabeledTextField(
     state: TextFieldState,
     label: String,
     modifier: Modifier,
+    error: String?,
 ) {
-    WarlockTextField(state = state, modifier = modifier, placeholder = label)
+    TextField(
+        state = state,
+        modifier = modifier,
+        label = { Text(label) },
+        isError = error != null,
+        supportingText = error?.let { @Composable { Text(it) } },
+        lineLimits = TextFieldLineLimits.SingleLine,
+    )
 }
 
 @Composable
@@ -255,5 +279,40 @@ actual fun WarlockScrollableColumn(
         horizontalAlignment = horizontalAlignment,
         contentPadding = contentPadding,
         content = content,
+    )
+}
+
+@Suppress("ktlint:compose:modifier-missing-check")
+@Composable
+actual fun WarlockFormDialog(
+    title: String,
+    onDismissRequest: () -> Unit,
+    onSubmit: () -> Unit,
+    desktopSize: DpSize,
+    submitText: String,
+    submitEnabled: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text(title) },
+        text = {
+            // AlertDialog caps the height of its text but doesn't scroll it.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                content = content,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onSubmit, enabled = submitEnabled) {
+                Text(submitText)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text("Cancel")
+            }
+        },
     )
 }
