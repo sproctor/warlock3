@@ -1,6 +1,5 @@
 package warlockfe.warlock3.core.client
 
-import com.eygraber.uri.Uri
 import kotlinx.collections.immutable.ImmutableSet
 import warlockfe.warlock3.core.compass.Direction
 import warlockfe.warlock3.core.window.WindowInfo
@@ -37,7 +36,7 @@ data class ClientGmcpEvent(
 ) : ClientEvent
 
 data class ClientOpenUrlEvent(
-    val url: Uri,
+    val url: String,
 ) : ClientEvent
 
 data class ClientWindowInfoEvent(

@@ -87,7 +87,6 @@ kotlin {
                 implementation(libs.tomlkt)
 
                 // Networking libs
-                api(libs.uri)
                 api(libs.ktor.utils)
                 // Plain and TLS sockets (openPlainSocket / openTLSSocket), shared by the Wrayth and
                 // telnet clients; their signatures take a SelectorManager.

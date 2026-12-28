@@ -2,14 +2,14 @@ package warlockfe.warlock3.compose.util
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import com.eygraber.uri.Uri
+import android.net.Uri
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.context
 
-actual fun openUrl(url: Uri) {
-    if (!url.isWebLink()) return
+actual fun openUrl(url: String) {
+    if (!isWebLink(url)) return
     val intent =
-        Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url.toString()))
+        Intent(Intent.ACTION_VIEW, Uri.parse(url))
             // Required to start an activity from the application context
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {

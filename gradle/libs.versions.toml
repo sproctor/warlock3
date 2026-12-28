@@ -66,7 +66,6 @@ nucleus = "3.0.9"
 room = "3.0.3"
 sentryKotlin = "0.30.0"
 slf4j = "2.0.20"
-uri = "0.0.21"
 xmlutil = "1.0.2.1"
 
 compileSdk = "37"
@@ -136,5 +135,4 @@ sentry-kotlin = { module = "io.sentry:sentry-kotlin-multiplatform", version.ref 
 slf4j-api = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "androidxSqlite" }
 tomlkt = { module = "com.seanproctor:tomlkt", version.ref = "tomlkt" }
-uri = { module = "com.eygraber:uri-kmp", version.ref = "uri" }
 xmlutil-serialization = { module = "io.github.pdvrieze.xmlutil:serialization", version.ref = "xmlutil" }
