@@ -146,4 +146,27 @@ class GameViewModelClientEventsTest {
 
             assertEquals(listOf("look"), container.commandHistoryRepository.load("char"))
         }
+
+    @Test
+    fun deletingTheLastWordKeepsTheSpacesTheEntryStartsWith() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val container = appContainer(StandardTestDispatcher(testScheduler))
+            val windowRegistry = container.windowRegistryFactory.create()
+            val client = EagerClient(ClientCompassEvent(persistentHashSetOf()), windowRegistry)
+            val gameState = GameState()
+            container.gameViewModelFactory.start(
+                connection = GameConnection(client, windowRegistry, key = "key", reconnect = null),
+                gameState = gameState,
+            )
+            advanceUntilIdle()
+            val viewModel = assertIs<GameScreen.ConnectedGameState>(gameState.screen).viewModel
+
+            viewModel.entryTextState.setTextAndPlaceCursorAtEnd("  foo bar")
+            viewModel.entryDeleteLastWord()
+
+            assertEquals("  foo ", viewModel.entryText.toString())
+            viewModel.close()
+            advanceUntilIdle()
+        }
 }

@@ -936,7 +936,7 @@ class GameViewModel(
     }
 
     override fun entryDeleteLastWord() {
-        val index = entryText.substring(0, entryTextState.selection.start).trim().lastIndexOfAny(listOf(" ", "\t")) + 1
+        val index = entryText.substring(0, entryTextState.selection.start).trimEnd().lastIndexOfAny(listOf(" ", "\t")) + 1
         if (index < entryText.length) {
             entryDelete(index, entryTextState.selection.start)
         }
