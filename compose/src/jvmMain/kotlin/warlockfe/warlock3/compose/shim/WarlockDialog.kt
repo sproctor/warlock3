@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,7 +49,7 @@ fun WarlockDialog(
         // A dialog is its own Compose scene, so it provides its own clipboard and does not inherit
         // the safe one the app window is running under; see [SafeClipboard].
         ProvideSafeClipboard {
-            Column(Modifier.fillMaxSize().background(JewelTheme.globalColors.panelBackground)) {
+            Column(Modifier.fillMaxSize().trackTouchInput().background(JewelTheme.globalColors.panelBackground)) {
                 WarlockDialogTitleBar { Text(title) }
                 Box(
                     modifier =
@@ -58,7 +57,7 @@ fun WarlockDialog(
                             .fillMaxSize()
                             .padding(WarlockDialogMargin),
                 ) {
-                    CompositionLocalProvider(LocalScrollbarMargin provides WarlockDialogMargin, content = content)
+                    ScrollbarsInWindowMargin(WarlockDialogMargin, content)
                 }
             }
         }

@@ -15,6 +15,7 @@ import warlockfe.warlock3.compose.desktop.ui.dashboard.DesktopDashboardView
 import warlockfe.warlock3.compose.desktop.ui.game.DesktopGameView
 import warlockfe.warlock3.compose.model.GameState
 import warlockfe.warlock3.compose.shim.WarlockButton
+import warlockfe.warlock3.compose.shim.trackTouchInput
 import warlockfe.warlock3.compose.ui.sge.SgeWizard
 import warlockfe.warlock3.core.client.GameCharacter
 
@@ -34,7 +35,7 @@ fun DesktopMainScreen(
         viewModels = viewModels,
         gameState = gameState,
         updateCurrentCharacter = updateCurrentCharacter,
-        modifier = modifier,
+        modifier = modifier.trackTouchInput(),
         dashboardContent = { viewModel, connectToSge ->
             DesktopDashboardView(viewModel = viewModel, connectToSGE = connectToSge)
         },

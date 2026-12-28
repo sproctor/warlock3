@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,8 +37,9 @@ import warlockfe.warlock3.compose.crash.CrashReporting
 import warlockfe.warlock3.compose.desktop.theme.WarlockDialogTitleBar
 import warlockfe.warlock3.compose.generated.resources.Res
 import warlockfe.warlock3.compose.generated.resources.app_icon
-import warlockfe.warlock3.compose.shim.LocalScrollbarMargin
+import warlockfe.warlock3.compose.shim.ScrollbarsInWindowMargin
 import warlockfe.warlock3.compose.shim.WarlockDialogMargin
+import warlockfe.warlock3.compose.shim.trackTouchInput
 import warlockfe.warlock3.compose.ui.settings.SettingsGroup
 import warlockfe.warlock3.compose.ui.settings.SettingsPage
 import warlockfe.warlock3.compose.ui.settings.SettingsViewModelFactory
@@ -74,6 +74,7 @@ fun DesktopSettingsDialog(
                 modifier =
                     Modifier
                         .fillMaxSize()
+                        .trackTouchInput()
                         .background(JewelTheme.globalColors.panelBackground),
             ) {
                 WarlockDialogTitleBar { Text("Settings") }
@@ -111,7 +112,7 @@ fun DesktopSettingsDialog(
                                 .fillMaxSize()
                                 .padding(WarlockDialogMargin),
                     ) {
-                        CompositionLocalProvider(LocalScrollbarMargin provides WarlockDialogMargin) {
+                        ScrollbarsInWindowMargin(WarlockDialogMargin) {
                             DesktopSettingsContent(
                                 page = page,
                                 currentCharacter = currentCharacter,
