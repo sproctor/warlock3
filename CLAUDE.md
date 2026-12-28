@@ -51,7 +51,7 @@ The project is organized into 7 Gradle modules:
   - `mudmobile/` — MUD Mobile integration (REST client, settings sync)
   - `network/` — Plain and TLS socket helpers, per platform (used by `wrayth/` and `telnet/`)
   - `compass/`, `text/`, `window/`, `util/` — Supporting domain packages
-- **`wrayth/`** — SGE network protocol parsing (ANTLR grammars: `WraythParser.g4`, `WraythLexer.g4`)
+- **`wrayth/`** — SGE network protocol parsing: `WraythLineParser` splits a line into tags and text, `WraythProtocolHandler` turns those into events
 - **`telnet/`** — Client for plain telnet MUDs: option negotiation (`TelnetDecoder`), a UTF-8/Latin-1 text decoder, an ANSI SGR parser, GMCP (`Char.Vitals` → the status-bar vitals panel, `Room.Info` exits → the compass, `Char.Items` → the hands, `Client.GUI` → a Lua script the MUD sends, run by the scripting engine; see `docs/mud-scripts.md`), and `TelnetClient`, a second `WarlockClient` beside `WraythClient`. Does not depend on `wrayth/`: its plain/TLS sockets come from `core.network`, as Wrayth's do
 - **`scripting/`** — Scripting engine (ANTLR-based WSL plus Lua via lua-kmp, all platforms)
 - **`compose/`** — Multiplatform Compose UI components (dashboard, game screen, settings, themes)
@@ -60,7 +60,7 @@ The project is organized into 7 Gradle modules:
 
 ## Key Architectural Patterns
 
-**ANTLR Parsing**: Macro, Wrayth protocol, and scripting all use ANTLR grammars (`.g4` files) that auto-generate Kotlin code during the build. Grammar files live alongside their respective modules.
+**ANTLR Parsing**: Macro and scripting use ANTLR grammars (`.g4` files) that auto-generate Kotlin code during the build. Grammar files live alongside their respective modules.
 
 **Room Database**: Preferences are persisted via Room with DAOs, repositories, mappers, and export functionality. Schema is managed via Room migrations.
 

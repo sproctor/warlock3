@@ -1,7 +1,6 @@
 @file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 
 import com.android.build.api.withAndroid
-import com.strumenta.antlrkotlin.gradle.AntlrKotlinTask
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 
 plugins {
@@ -9,7 +8,6 @@ plugins {
     alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.android.lint)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.antlr.kotlin)
     alias(libs.plugins.kotlin.allopen)
     alias(libs.plugins.kotlinx.benchmark)
 }
@@ -19,36 +17,6 @@ allOpen {
     annotation("org.openjdk.jmh.annotations.State")
     annotation("kotlinx.benchmark.State")
 }
-
-val generateKotlinGrammarSource =
-    tasks.register<AntlrKotlinTask>("generateKotlinGrammarSource") {
-        description = "Generate ANTLR grammars."
-        dependsOn("cleanGenerateKotlinGrammarSource")
-
-        // ANTLR .g4 files are under {example-project}/antlr
-        // Only include *.g4 files. This allows tools (e.g., IDE plugins)
-        // to generate temporary files inside the base path
-        source =
-            fileTree(layout.projectDirectory.dir("src/commonMain/antlr")) {
-                include("**/*.g4")
-            }
-
-        // We want the generated source files to have this package name
-        val pkgName = "warlockfe.warlock3.wrayth.parsers.generated"
-        packageName = pkgName
-
-        // We want visitors alongside listeners.
-        // The Kotlin target language is implicit, as is the file encoding (UTF-8)
-        arguments = listOf("-visitor")
-
-        // Generated files are outputted inside build/generatedAntlr/{package-name}
-        val outDir = "generatedAntlr/${pkgName.replace(".", "/")}"
-        outputDirectory =
-            layout.buildDirectory
-                .dir(outDir)
-                .get()
-                .asFile
-    }
 
 val skipIos = (findProperty("iosSkip") as? String)?.toBoolean() == true
 
@@ -114,16 +82,12 @@ kotlin {
 
     sourceSets {
         commonMain {
-            kotlin {
-                srcDir(generateKotlinGrammarSource)
-            }
             dependencies {
                 implementation(project(":core"))
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.serialization.core)
                 implementation(libs.xmlutil.serialization)
                 implementation(libs.kermit)
-                api(libs.antlr.kotlin.runtime)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.network)
             }

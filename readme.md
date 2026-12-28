@@ -130,7 +130,7 @@ This tags the current commit and pushes it; CI handles the rest.
 Top-level modules:
 
 - `core/` — multiplatform business logic (client, networking, macro/scripting, preferences)
-- `wrayth/` — SGE protocol parser (ANTLR)
+- `wrayth/` — SGE protocol parser
 - `scripting/` — scripting engine (ANTLR-based WSL plus Lua via lua-kmp)
 - `compose/` — shared Compose UI (desktop screens use Jewel; mobile screens use Material3)
 - `desktopApp/` — JVM desktop entry point

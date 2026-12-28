@@ -10,6 +10,7 @@ import warlockfe.warlock3.wrayth.protocol.WraythDialogWindowEvent
 import warlockfe.warlock3.wrayth.protocol.WraythDynaStreamEvent
 import warlockfe.warlock3.wrayth.protocol.WraythOpenUrlEvent
 import warlockfe.warlock3.wrayth.protocol.WraythProtocolHandler
+import warlockfe.warlock3.wrayth.protocol.WraythRightEvent
 import warlockfe.warlock3.wrayth.protocol.WraythUnhandledTagEvent
 import warlockfe.warlock3.wrayth.util.WraythDialogWindow
 import kotlin.test.Test
@@ -37,6 +38,22 @@ class WraythProtocolHandlerTests {
             WraythActionEvent(text = "look", command = "look"),
             events.filterIsInstance<WraythActionEvent>().single(),
         )
+    }
+
+    @Test
+    fun aBareAmpersandDoesNotLoseTheRestOfTheLine() {
+        // Wrayth shows this line as it is.
+        val text = WraythProtocolHandler().parseLine("A & B tail").filterIsInstance<WraythDataReceivedEvent>()
+
+        assertEquals("A & B tail", text.joinToString("") { it.text })
+    }
+
+    @Test
+    fun textWithEntitiesReachesAListenerInOnePiece() {
+        // Each event replaces what the hand holds, so in pieces only the last of them would show.
+        val events = WraythProtocolHandler().parseLine("<right>salt &amp; pepper</right>")
+
+        assertEquals(listOf("salt & pepper"), events.filterIsInstance<WraythRightEvent>().map { it.value })
     }
 
     @Test
