@@ -41,7 +41,7 @@ internal fun StreamScrollbar(
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val dragged by interactionSource.collectIsDraggedAsState()
-    val canScroll = heightModel.contentSize > heightModel.viewportSize
+    val canScroll = heightModel.canScroll
     val gutterAlpha by animateFloatAsState(
         targetValue = if (canScroll && (hovered || dragged)) 0.1f else 0f,
         label = "scrollbarGutter",
@@ -54,9 +54,11 @@ internal fun StreamScrollbar(
                 // The window's SelectionContainer is around the scrollbar too, and starts a selection
                 // on any press nothing has consumed. It then scrolls to keep the row that was beside
                 // the press in view, undoing part of what the press on the scrollbar scrolled. This runs
-                // after the scrollbar has seen the press, which it leaves unconsumed.
-                .onPress(PointerEventPass.Main) { event -> event.changes.forEach { it.consume() } }
-                .background(scrollbar.gutter.copy(alpha = gutterAlpha))
+                // after the scrollbar has seen the press, which it leaves unconsumed. When the content
+                // fits there is no scrollbar to see, and the press is the text's.
+                .onPress(PointerEventPass.Main, key = heightModel) { event ->
+                    if (heightModel.canScroll) event.changes.forEach { it.consume() }
+                }.background(scrollbar.gutter.copy(alpha = gutterAlpha))
                 .padding(top = 2.dp, bottom = 4.dp),
         style =
             defaultScrollbarStyle().copy(
@@ -66,3 +68,6 @@ internal fun StreamScrollbar(
             ),
     )
 }
+
+private val LazyListMeasuredScrollModel.canScroll: Boolean
+    get() = contentSize > viewportSize

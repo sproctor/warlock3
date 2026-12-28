@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,6 +109,21 @@ class WindowViewFollowTest {
             assertEquals(0.0, heightModel.scrollOffset)
         }
 
+    // The scrollbar is there but invisible, so its strip belongs to the text.
+    @Test
+    fun aShiftClickAtTheEdgeExtendsTheSelectionWhenThereIsNothingToScroll() =
+        withView { scope ->
+            window = window("main", scope, lineCount = 3)
+            frames(5)
+
+            click(Offset(2f, 10f))
+            frames(60)
+            click(Offset(296f, 10f), PointerKeyboardModifiers(isShiftPressed = true))
+            frames(1)
+
+            assertEquals(listOf("line 0"), selectedTexts())
+        }
+
     // The phone shows every tab through one WindowView, handing it another window's state.
     @Test
     fun aManualWindowOpensAtTheTopAfterAnotherTab() =
@@ -161,7 +178,21 @@ class WindowViewFollowTest {
         var keysSeen = 0
         lateinit var scrollState: LazyListState
         lateinit var heightModel: LazyListMeasuredScrollModel
+        val selections = WindowSelectionController()
         private var frameTime = 0L
+
+        fun selectedTexts(): List<String> {
+            var texts = emptyList<String>()
+            call {
+                texts =
+                    selections
+                        .selectionFor(window?.name)
+                        ?.selectedTexts
+                        .orEmpty()
+                        .map { it.text }
+            }
+            return texts
+        }
 
         fun frames(count: Int) =
             repeat(count) {
@@ -174,15 +205,26 @@ class WindowViewFollowTest {
             position: Offset,
             scrollDelta: Offset = Offset.Zero,
             button: PointerButton? = null,
+            keyboardModifiers: PointerKeyboardModifiers = PointerKeyboardModifiers(),
         ) = call {
-            scene.sendPointerEvent(type, position, scrollDelta, timeMillis = frameTime / 1_000_000, button = button)
+            scene.sendPointerEvent(
+                type,
+                position,
+                scrollDelta,
+                timeMillis = frameTime / 1_000_000,
+                keyboardModifiers = keyboardModifiers,
+                button = button,
+            )
         }
 
-        fun click(position: Offset) {
+        fun click(
+            position: Offset,
+            keyboardModifiers: PointerKeyboardModifiers = PointerKeyboardModifiers(),
+        ) {
             pointer(PointerEventType.Move, position)
-            pointer(PointerEventType.Press, position, button = PointerButton.Primary)
+            pointer(PointerEventType.Press, position, button = PointerButton.Primary, keyboardModifiers = keyboardModifiers)
             frames(1)
-            pointer(PointerEventType.Release, position, button = PointerButton.Primary)
+            pointer(PointerEventType.Release, position, button = PointerButton.Primary, keyboardModifiers = keyboardModifiers)
         }
 
         fun pressKey() = call { scene.sendKeyEvent(KeyEvent(Key.A, KeyEventType.KeyDown)) }
@@ -207,7 +249,8 @@ class WindowViewFollowTest {
                     ) {
                         Box(Modifier.size(1.dp).focusRequester(entry).focusable())
                         LaunchedEffect(Unit) { entry.requestFocus() }
-                        view.window?.let { uiState ->
+                        val uiState = view.window ?: return@Box
+                        CompositionLocalProvider(LocalWindowSelectionController provides view.selections) {
                             WindowViewScaffold(
                                 uiState = uiState,
                                 canHide = false,
