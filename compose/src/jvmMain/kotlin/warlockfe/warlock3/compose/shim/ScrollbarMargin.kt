@@ -6,13 +6,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nucleusframework.application.LocalNucleusWindow
@@ -36,9 +29,9 @@ data class ScrollbarMargin(
 /** Where a [WarlockScrollableColumn] puts its scrollbar. [ScrollbarMargin.None] keeps it inside the column. */
 val LocalScrollbarMargin = compositionLocalOf { ScrollbarMargin.None }
 
-// Nucleus's ResizeFrameDecoration, on Linux, which publishes neither.
-private val MouseResizeBand = 5.dp
-private val TouchResizeBand = 16.dp
+// Nucleus's ResizeFrameDecoration, on Linux, which does not publish it. A finger gets 16, which is left out
+// because it scrolls by dragging the content and not the scrollbar.
+private val LinuxResizeBand = 5.dp
 
 // AppKit publishes no number either: this is what a window was measured to take, zoomed or not.
 private val MacResizeBand = 3.dp
@@ -60,47 +53,23 @@ internal fun ScrollbarsInWindowMargin(
             os = System.getProperty("os.name").orEmpty(),
             maximized = maximized,
             fullscreen = fullscreen,
-            touch = TouchInput.inUse,
         )
     CompositionLocalProvider(LocalScrollbarMargin provides ScrollbarMargin(width, edgeInset), content = content)
 }
 
 /**
- * How far in from its edge a window takes presses to resize itself, so that nothing there can be used.
- * On Linux a finger gets a wider band than the mouse, and a maximized window has none. macOS keeps its band
- * then. Windows takes only the top of a window, where no scrollbar goes.
+ * How far in from its edge a window takes mouse presses to resize itself, so that nothing there can be
+ * clicked. A maximized window has no such band on Linux, but keeps it on macOS. Windows takes only the top of
+ * a window, where no scrollbar goes.
  */
 internal fun resizeBand(
     os: String,
     maximized: Boolean,
     fullscreen: Boolean,
-    touch: Boolean,
 ): Dp =
     when {
         fullscreen -> 0.dp
         os.startsWith("Mac", ignoreCase = true) -> MacResizeBand
         !os.startsWith("Linux", ignoreCase = true) || maximized -> 0.dp
-        touch -> TouchResizeBand
-        else -> MouseResizeBand
-    }
-
-/** Whether the app is being used by touch, in any of its windows: [trackTouchInput] keeps it up to date. */
-internal object TouchInput {
-    var inUse by mutableStateOf(false)
-}
-
-/**
- * Notes in [TouchInput] whether this was last pressed by touch or with the mouse. It waits for the press
- * to end, so that nothing moves out from under it.
- */
-fun Modifier.trackTouchInput(): Modifier =
-    pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.type == PointerEventType.Release && event.changes.none { it.pressed }) {
-                    TouchInput.inUse = event.changes.any { it.type == PointerType.Touch }
-                }
-            }
-        }
+        else -> LinuxResizeBand
     }

@@ -49,7 +49,7 @@ fun WarlockDialog(
         // A dialog is its own Compose scene, so it provides its own clipboard and does not inherit
         // the safe one the app window is running under; see [SafeClipboard].
         ProvideSafeClipboard {
-            Column(Modifier.fillMaxSize().trackTouchInput().background(JewelTheme.globalColors.panelBackground)) {
+            Column(Modifier.fillMaxSize().background(JewelTheme.globalColors.panelBackground)) {
                 WarlockDialogTitleBar { Text(title) }
                 Box(
                     modifier =

@@ -39,7 +39,6 @@ import warlockfe.warlock3.compose.generated.resources.Res
 import warlockfe.warlock3.compose.generated.resources.app_icon
 import warlockfe.warlock3.compose.shim.ScrollbarsInWindowMargin
 import warlockfe.warlock3.compose.shim.WarlockDialogMargin
-import warlockfe.warlock3.compose.shim.trackTouchInput
 import warlockfe.warlock3.compose.ui.settings.SettingsGroup
 import warlockfe.warlock3.compose.ui.settings.SettingsPage
 import warlockfe.warlock3.compose.ui.settings.SettingsViewModelFactory
@@ -74,7 +73,6 @@ fun DesktopSettingsDialog(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .trackTouchInput()
                         .background(JewelTheme.globalColors.panelBackground),
             ) {
                 WarlockDialogTitleBar { Text("Settings") }

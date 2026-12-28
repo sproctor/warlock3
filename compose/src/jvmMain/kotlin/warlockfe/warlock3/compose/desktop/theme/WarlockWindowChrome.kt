@@ -23,7 +23,6 @@ import dev.nucleusframework.window.styling.TitleBarMetrics
 import dev.nucleusframework.window.styling.TitleBarStyle
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.foundation.theme.LocalContentColor
-import warlockfe.warlock3.compose.shim.trackTouchInput
 
 // Nucleus's Tao windows styled from the Jewel theme: the panel background behind the window and its
 // title bar, Jewel's border colour around them, and Jewel's content colour for title-bar text.
@@ -73,7 +72,7 @@ fun DecoratedWindowScope.WarlockTitleBar(
     content: @Composable TitleBarScope.(DecoratedWindowState) -> Unit = {},
 ) {
     val style = LocalTitleBarStyle.current
-    TitleBar(modifier = modifier.trackTouchInput(), style = style) { state ->
+    TitleBar(modifier = modifier, style = style) { state ->
         CompositionLocalProvider(LocalContentColor provides style.colors.content) { content(state) }
     }
 }
