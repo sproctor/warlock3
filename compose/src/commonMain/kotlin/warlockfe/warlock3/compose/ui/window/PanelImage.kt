@@ -22,6 +22,7 @@ import org.jetbrains.compose.resources.painterResource
 import warlockfe.warlock3.compose.generated.resources.Res
 import warlockfe.warlock3.compose.generated.resources.allDrawableResources
 import warlockfe.warlock3.compose.generated.resources.broken_image
+import warlockfe.warlock3.compose.model.SkinImage
 import warlockfe.warlock3.compose.model.SkinObject
 import warlockfe.warlock3.compose.util.LocalSkin
 import warlockfe.warlock3.compose.util.getColorGroup
@@ -57,7 +58,7 @@ internal fun PanelImage(
         contentAlignment = Alignment.Center,
     ) {
         val imageEntry = imageData?.takeIf { it.image != null } ?: skinObject
-        val image = imageEntry?.image?.data?.let { Base64.decode(it) }
+        val image = rememberImageBytes(imageEntry?.image)
         val drawable = imageEntry?.image?.name?.let { Res.allDrawableResources[it] }
         if (image != null) {
             AsyncImage(image, contentDescription = null)
@@ -92,4 +93,14 @@ internal fun PanelImage(
             }
         }
     }
+}
+
+/**
+ * The bytes of a skin's [image], or null when it carries none. Remembered because the image loader
+ * goes by the array itself, not what is in it: a newly decoded one is loaded as another image.
+ */
+@Composable
+internal fun rememberImageBytes(image: SkinImage?): ByteArray? {
+    val data = image?.data
+    return remember(data) { data?.let { Base64.decode(it) } }
 }

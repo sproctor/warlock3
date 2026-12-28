@@ -62,6 +62,7 @@ import warlockfe.warlock3.compose.ui.window.PanelProgressBar
 import warlockfe.warlock3.compose.ui.window.buttonAction
 import warlockfe.warlock3.compose.ui.window.enterButtonOf
 import warlockfe.warlock3.compose.ui.window.rememberEditBoxState
+import warlockfe.warlock3.compose.ui.window.rememberImageBytes
 import warlockfe.warlock3.compose.ui.window.widgetCommand
 import warlockfe.warlock3.compose.util.LocalPanelDefaults
 import warlockfe.warlock3.compose.util.LocalPanelTextStyle
@@ -79,7 +80,6 @@ import warlockfe.warlock3.core.text.FontConfig
 import warlockfe.warlock3.core.text.StyleDefinition
 import warlockfe.warlock3.core.text.WarlockColor
 import warlockfe.warlock3.core.util.getIgnoringCase
-import kotlin.io.encoding.Base64
 
 // The compact base every panel widget draws with before the panel font is merged over it.
 private val panelBaseStyle
@@ -545,7 +545,7 @@ private fun Link(
 private fun PanelSkin(data: PanelObject.Skin) {
     val skin = LocalSkin.current
     val skinObject = skin.getIgnoringCase(data.name)
-    val image = skinObject?.image?.data?.let { Base64.decode(it) }
+    val image = rememberImageBytes(skinObject?.image)
     Box {
         if (image != null) {
             AsyncImage(
