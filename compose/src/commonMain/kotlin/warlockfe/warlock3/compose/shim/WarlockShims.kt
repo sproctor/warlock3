@@ -194,3 +194,12 @@ expect fun WarlockFormDialog(
     submitEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 )
+
+/** Asks the user to confirm something that can't be undone, with a Cancel and a Confirm button. */
+@Composable
+expect fun WarlockConfirmationDialog(
+    title: String,
+    text: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+)

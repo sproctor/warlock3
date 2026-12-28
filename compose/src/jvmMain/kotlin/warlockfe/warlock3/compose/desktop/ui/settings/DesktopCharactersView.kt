@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Text
+import warlockfe.warlock3.compose.shim.WarlockConfirmationDialog
 import warlockfe.warlock3.compose.shim.WarlockListItem
 import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
 import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
@@ -61,7 +62,7 @@ fun DesktopCharactersView(
     }
 
     deleting?.let { character ->
-        DesktopConfirmationDialog(
+        WarlockConfirmationDialog(
             title = "Delete character",
             text =
                 "Delete \"${character.name}\" (${character.gameCode}) and its saved settings reference? " +

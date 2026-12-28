@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Text
 import warlockfe.warlock3.compose.shim.WarlockButton
+import warlockfe.warlock3.compose.shim.WarlockConfirmationDialog
 import warlockfe.warlock3.compose.shim.WarlockDialog
 import warlockfe.warlock3.compose.shim.WarlockListItem
 import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
@@ -87,7 +88,7 @@ fun DesktopAccountsView(
     }
 
     deleting?.let { account ->
-        DesktopConfirmationDialog(
+        WarlockConfirmationDialog(
             title = "Delete account",
             text = "Delete the saved account \"${account.username}\" and its password? Your characters are not affected.",
             onDismiss = { deleting = null },
