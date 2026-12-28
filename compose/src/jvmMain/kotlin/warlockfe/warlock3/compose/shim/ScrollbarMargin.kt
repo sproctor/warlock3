@@ -36,9 +36,12 @@ data class ScrollbarMargin(
 /** Where a [WarlockScrollableColumn] puts its scrollbar. [ScrollbarMargin.None] keeps it inside the column. */
 val LocalScrollbarMargin = compositionLocalOf { ScrollbarMargin.None }
 
-// Nucleus's ResizeFrameDecoration, which publishes neither.
+// Nucleus's ResizeFrameDecoration, on Linux, which publishes neither.
 private val MouseResizeBand = 5.dp
 private val TouchResizeBand = 16.dp
+
+// AppKit publishes no number either: this is what a window was measured to take, zoomed or not.
+private val MacResizeBand = 3.dp
 
 /**
  * Has the scrollbars in [content] sit in the margin of [width] between it and the edge of the resizable
@@ -54,26 +57,29 @@ internal fun ScrollbarsInWindowMargin(
     val fullscreen by window.fullscreenFlow.collectAsState()
     val edgeInset =
         resizeBand(
-            linux = isLinux,
-            resizable = !maximized && !fullscreen,
+            os = System.getProperty("os.name").orEmpty(),
+            maximized = maximized,
+            fullscreen = fullscreen,
             touch = TouchInput.inUse,
         )
     CompositionLocalProvider(LocalScrollbarMargin provides ScrollbarMargin(width, edgeInset), content = content)
 }
 
-private val isLinux = System.getProperty("os.name").orEmpty().startsWith("Linux", ignoreCase = true)
-
 /**
  * How far in from its edge a window takes presses to resize itself, so that nothing there can be used.
- * Only Linux does this inside the window, and a finger gets a wider band than the mouse.
+ * On Linux a finger gets a wider band than the mouse, and a maximized window has none. macOS keeps its band
+ * then. Windows takes only the top of a window, where no scrollbar goes.
  */
 internal fun resizeBand(
-    linux: Boolean,
-    resizable: Boolean,
+    os: String,
+    maximized: Boolean,
+    fullscreen: Boolean,
     touch: Boolean,
 ): Dp =
     when {
-        !linux || !resizable -> 0.dp
+        fullscreen -> 0.dp
+        os.startsWith("Mac", ignoreCase = true) -> MacResizeBand
+        !os.startsWith("Linux", ignoreCase = true) || maximized -> 0.dp
         touch -> TouchResizeBand
         else -> MouseResizeBand
     }

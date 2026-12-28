@@ -20,17 +20,34 @@ class ScrollbarMarginTest {
         TouchInput.inUse = false
     }
 
+    private fun band(
+        os: String,
+        maximized: Boolean = false,
+        fullscreen: Boolean = false,
+        touch: Boolean = false,
+    ) = resizeBand(os, maximized, fullscreen, touch)
+
     @Test
     fun aLinuxWindowResizesFromInsideItsEdgeAndFartherInForTouch() {
-        assertEquals(5.dp, resizeBand(linux = true, resizable = true, touch = false))
-        assertEquals(16.dp, resizeBand(linux = true, resizable = true, touch = true))
+        assertEquals(5.dp, band("Linux"))
+        assertEquals(16.dp, band("Linux", touch = true))
+        for (touch in listOf(false, true)) {
+            assertEquals(0.dp, band("Linux", maximized = true, touch = touch))
+        }
     }
 
     @Test
-    fun nothingIsTakenFromAMaximizedWindowOrOnOtherSystems() {
-        for (touch in listOf(false, true)) {
-            assertEquals(0.dp, resizeBand(linux = true, resizable = false, touch = touch))
-            assertEquals(0.dp, resizeBand(linux = false, resizable = true, touch = touch))
+    fun aMacWindowKeepsItsNarrowBandWhenZoomed() {
+        assertEquals(3.dp, band("Mac OS X"))
+        assertEquals(3.dp, band("Mac OS X", maximized = true))
+    }
+
+    @Test
+    fun nothingIsTakenOnWindowsOrFromAFullscreenWindow() {
+        assertEquals(0.dp, band("Windows 11"))
+        assertEquals(0.dp, band("Windows 11", touch = true))
+        for (os in listOf("Linux", "Mac OS X", "Windows 11")) {
+            assertEquals(0.dp, band(os, fullscreen = true))
         }
     }
 
