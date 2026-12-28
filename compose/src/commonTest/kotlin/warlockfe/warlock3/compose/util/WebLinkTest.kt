@@ -4,12 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class OpenUrlTest {
-    @Test
-    fun aLinkThatIsNotAWebLinkIsIgnored() {
-        openUrl("warlock-test:nothing")
-    }
-
+class WebLinkTest {
     @Test
     fun onlyHttpAndHttpsAreWebLinks() {
         assertTrue(isWebLink("http://play.net"))

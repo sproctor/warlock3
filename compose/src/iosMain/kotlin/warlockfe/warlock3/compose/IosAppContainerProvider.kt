@@ -14,6 +14,7 @@ import platform.Foundation.NSUserDomainMask
 import warlockfe.warlock3.compose.crash.CrashReporter
 import warlockfe.warlock3.compose.crash.CrashReporting
 import warlockfe.warlock3.compose.crash.SENTRY_DSN
+import warlockfe.warlock3.compose.util.openUrl
 import warlockfe.warlock3.core.client.WarlockProxy
 import warlockfe.warlock3.core.prefs.PrefsDatabase
 import warlockfe.warlock3.core.sge.SgeSettings
@@ -81,6 +82,7 @@ object IosAppContainerProvider {
                         warlockDirs = warlockDirs,
                         fileSystem = SystemFileSystem,
                         soundPlayer = IosSoundPlayer(),
+                        openUrl = ::openUrl,
                         warlockProxyFactory = WarlockProxy.Factory { IosProxy(it) },
                         crashReporting = crashReporting,
                     ),

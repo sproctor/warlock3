@@ -1,6 +1,9 @@
 package warlockfe.warlock3.android
 
 import android.app.Application
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import co.touchlab.kermit.Logger
@@ -82,6 +85,7 @@ class WarlockApplication : Application() {
                                 warlockDirs = warlockDirs,
                                 fileSystem = SystemFileSystem,
                                 soundPlayer = AndroidSoundPlayer(),
+                                openUrl = ::openUrl,
                                 warlockProxyFactory = WarlockProxy.Factory { JavaProxy(it) },
                                 crashReporting = crashReporting,
                             ),
@@ -98,6 +102,20 @@ class WarlockApplication : Application() {
         // activity recreation (each rotation) would stack up another watcher each time.
         appContainer.observeSkin(Logger.withTag("WarlockApplication")) { path ->
             File(path).takeIf { it.exists() }?.readBytes()
+        }
+    }
+
+    private fun openUrl(url: String) {
+        val intent =
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                // Required to start an activity from the application context
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            // No browser installed
+        } catch (_: SecurityException) {
+            // The app that handles the link won't let us start it
         }
     }
 

@@ -1,10 +1,8 @@
-package warlockfe.warlock3.compose.util
+package warlockfe.warlock3.app
 
 // java.awt.Desktop would start the AWT toolkit, which a Tao app never loads, so hand the URL to
-// the platform's own opener instead. Those openers launch anything they are given, and this URL
-// comes from the game server, so only web links get that far.
-actual fun openUrl(url: String) {
-    if (!isWebLink(url)) return
+// the platform's own opener instead.
+internal fun openUrl(url: String) {
     val os = System.getProperty("os.name").lowercase()
     val command =
         when {

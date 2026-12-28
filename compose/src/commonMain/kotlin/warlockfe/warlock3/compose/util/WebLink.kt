@@ -1,6 +1,7 @@
 package warlockfe.warlock3.compose.util
 
-/** Opens [url] in the user's browser. It comes from the game server, so anything but a web link is ignored. */
-expect fun openUrl(url: String)
-
+/**
+ * Whether [url] may be opened for the game server. The platforms' openers launch anything they are
+ * given, so nothing but http and https gets through.
+ */
 internal fun isWebLink(url: String): Boolean = url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)

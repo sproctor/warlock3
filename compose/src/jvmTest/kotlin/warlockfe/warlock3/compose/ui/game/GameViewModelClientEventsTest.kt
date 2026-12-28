@@ -18,6 +18,7 @@ import warlockfe.warlock3.compose.model.GameState
 import warlockfe.warlock3.compose.testAppContainer
 import warlockfe.warlock3.core.client.ClientCompassEvent
 import warlockfe.warlock3.core.client.ClientEvent
+import warlockfe.warlock3.core.client.ClientOpenUrlEvent
 import warlockfe.warlock3.core.compass.Direction
 import warlockfe.warlock3.core.window.WindowRegistry
 import java.nio.file.Files
@@ -145,6 +146,27 @@ class GameViewModelClientEventsTest {
             advanceUntilIdle()
 
             assertEquals(listOf("look"), container.commandHistoryRepository.load("char"))
+        }
+
+    @Test
+    fun onlyWebLinksFromTheGameAreOpened() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val opened = mutableListOf<String>()
+            val container = testAppContainer(dir, StandardTestDispatcher(testScheduler), openUrl = { opened += it })
+            val windowRegistry = container.windowRegistryFactory.create()
+            val client = EagerClient(ClientOpenUrlEvent("https://www.play.net/"), windowRegistry)
+            val gameState = GameState()
+            container.gameViewModelFactory.start(
+                connection = GameConnection(client, windowRegistry, key = "key", reconnect = null),
+                gameState = gameState,
+            )
+            client.eventFlow.emit(ClientOpenUrlEvent("file:///etc/passwd"))
+            advanceUntilIdle()
+
+            assertEquals(listOf("https://www.play.net/"), opened)
+            assertIs<GameScreen.ConnectedGameState>(gameState.screen).viewModel.close()
+            advanceUntilIdle()
         }
 
     @Test
