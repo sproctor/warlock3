@@ -217,21 +217,24 @@ class CharacterConfigStore(
      * caller that tracks content hashes (e.g. settings sync) sees exactly what it wrote.
      *
      * Intended for writing a file pulled from an external source (settings sync) without racing a
-     * concurrent in-app save. [path] must be a known section file under `characters/`; returns false
-     * (writing nothing) for anything else, so the caller can fall back to its own write.
+     * concurrent in-app save. [path] must be a known section file under `characters/`; anything else
+     * is [SectionFileWrite.NOT_A_SECTION], so the caller can fall back to its own write. A write that
+     * fails has been reported to the user, and leaves both the old file and the in-memory config as
+     * they were.
      */
     suspend fun writeSectionFile(
         path: Path,
         content: String,
-    ): Boolean {
-        val section = Section.entries.firstOrNull { it.fileName == path.name } ?: return false
-        val dir = path.parent ?: return false
+    ): SectionFileWrite {
+        val section = Section.entries.firstOrNull { it.fileName == path.name } ?: return SectionFileWrite.NOT_A_SECTION
+        val dir = path.parent ?: return SectionFileWrite.NOT_A_SECTION
         val characterId = characterIdFromDir(dir)
+        var written = false
         writeMutex.withLock {
-            ensureDir(dir)
             withFileLock(lockFileFor(characterId)) {
-                val written =
+                written =
                     settingsProblems.reportingSave(path, what = section.describe(characterId)) {
+                        ensureDir(dir)
                         fileSystem.writeTextAtomically(path, content)
                     }
                 if (!written) return@withFileLock
@@ -248,7 +251,7 @@ class CharacterConfigStore(
                 }
             }
         }
-        return true
+        return if (written) SectionFileWrite.WRITTEN else SectionFileWrite.FAILED
     }
 
     // --- file layout ---
@@ -458,6 +461,17 @@ class CharacterConfigStore(
             is CharacterSettingsConfig -> value == CharacterSettingsConfig()
             else -> true
         }
+}
+
+/** What became of a [CharacterConfigStore.writeSectionFile]. */
+enum class SectionFileWrite {
+    WRITTEN,
+
+    /** It is the store's file, but it could not be written. The old one, if any, is still there. */
+    FAILED,
+
+    /** Not one of the store's files, so nothing was tried. */
+    NOT_A_SECTION,
 }
 
 /** What [CharacterConfigStore] found in a character's directory. */
