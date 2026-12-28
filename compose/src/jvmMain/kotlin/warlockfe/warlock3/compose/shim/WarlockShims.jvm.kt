@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,6 +26,7 @@ import org.jetbrains.jewel.ui.component.Divider
 import org.jetbrains.jewel.ui.component.OutlinedButton
 import org.jetbrains.jewel.ui.component.RadioButtonRow
 import org.jetbrains.jewel.ui.component.Text
+import org.jetbrains.jewel.ui.component.TextArea
 import org.jetbrains.jewel.ui.component.TextField
 
 actual val warlockContentColor: Color
@@ -158,6 +160,21 @@ actual fun WarlockLabeledPasswordField(
 ) {
     LabeledField(label, modifier) {
         WarlockPasswordField(state = state, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+actual fun ColumnScope.WarlockFormTextArea(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().weight(1f),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(label)
+        TextArea(state = state, modifier = Modifier.fillMaxWidth().weight(1f))
     }
 }
 

@@ -24,3 +24,28 @@ expect fun SettingsAddButton(
     text: String,
     modifier: Modifier = Modifier,
 )
+
+/**
+ * A row of a list the user puts in order: what it is ([headline]), and buttons to move it and take it
+ * off the list. [onMoveUp] is null for the first row and [onMoveDown] for the last, which disables the
+ * button. [inDialog] is whether the list is in a dialog rather than on a settings page.
+ */
+@Composable
+expect fun SettingsOrderedItem(
+    headline: String,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+    inDialog: Boolean = false,
+)
+
+/** A button that opens a menu of [items], to add the one picked to a list. Disabled when there are none. */
+@Composable
+expect fun <T> SettingsAddMenu(
+    items: List<T>,
+    itemLabel: (T) -> String,
+    onPick: (T) -> Unit,
+    text: String,
+    modifier: Modifier = Modifier,
+)
