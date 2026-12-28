@@ -134,11 +134,7 @@ val wslCommands =
                 ),
             )
             // Whether there are any arguments left
-            put("if_0") { context, args ->
-                if (context.lookupVariable("0")?.toText()?.isNotBlank() == true) {
-                    context.executeCommand(args)
-                }
-            }
+            put("if_0", ifNCommand(1))
             putAll(
                 (1..9).map { "if_$it" to ifNCommand(it) },
             )

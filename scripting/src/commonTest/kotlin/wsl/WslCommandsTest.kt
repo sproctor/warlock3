@@ -406,6 +406,21 @@ class WslCommandsTest {
     // --- matches ---
 
     @Test
+    fun ifZeroIsFalseOnceEveryArgumentIsShiftedAway() =
+        runTest {
+            val ctx = buildTestContext(backgroundScope)
+            ctx.setScriptVariable("0", WslString("a  b"))
+            ctx.setScriptVariable("1", WslString("a"))
+            ctx.setScriptVariable("2", WslString("b"))
+            ctx.command("shift")
+            ctx.command("if_0", "var first yes")
+            ctx.command("shift")
+            ctx.command("if_0", "var second yes")
+            assertEquals(WslString("yes"), ctx.lookupVariable("first"))
+            assertNull(ctx.lookupVariable("second"))
+        }
+
+    @Test
     fun matchWithBlankTextThrows() =
         runTest {
             val ctx = buildTestContext(backgroundScope)
