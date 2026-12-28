@@ -104,6 +104,8 @@ private fun AnnotatedString.Builder.appendStyledStringLeaf(
     var linksPushed = 0
     leaf.styles.forEach { st ->
         st.action?.let { action ->
+            // The address comes from the game server
+            if (action is WarlockAction.OpenLink && !isWebLink(action.url)) return@let
             val link =
                 when (action) {
                     is WarlockAction.OpenLink -> {

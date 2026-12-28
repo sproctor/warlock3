@@ -16,5 +16,7 @@ actual fun openUrl(url: String) {
         FileKit.context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
         // No browser installed
+    } catch (_: SecurityException) {
+        // The app that handles the link won't let us start it
     }
 }
