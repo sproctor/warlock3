@@ -204,7 +204,6 @@ kotlin {
         getByName("commonJvmAndroidMain") {
             dependencies {
                 implementation(libs.coil.network.okhttp)
-                implementation(libs.autolink)
 
                 // Crash reporting for desktop and Android. Deliberately NOT in commonMain: the
                 // Kotlin SDK's iOS cinterop carries `-framework Sentry`, which Xcode satisfies via

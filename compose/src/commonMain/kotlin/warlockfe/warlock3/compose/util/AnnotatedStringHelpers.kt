@@ -1,6 +1,7 @@
 package warlockfe.warlock3.compose.util
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import warlockfe.warlock3.compose.model.LiteralHighlight
 import warlockfe.warlock3.compose.model.RegexHighlight
@@ -11,6 +12,7 @@ import warlockfe.warlock3.compose.ui.settings.toStyleDefinition
 import warlockfe.warlock3.core.text.FontConfig
 import warlockfe.warlock3.core.text.StyleDefinition
 import warlockfe.warlock3.core.text.StyleLayer
+import warlockfe.warlock3.core.text.WarlockStyle
 import warlockfe.warlock3.core.text.resolve
 
 fun AnnotatedString.highlight(
@@ -188,9 +190,20 @@ data class AnnotatedStringHighlightResult(
     val entireLineStyles: List<StyleDefinition>,
 )
 
-expect fun AnnotatedString.Builder.markLinks(
+/** Makes the web addresses in [text] clickable, apart from any that are already part of a link. */
+fun AnnotatedString.Builder.markLinks(
     text: AnnotatedString,
     presets: Map<String, StyleLayer>,
-)
+) {
+    for (range in findLinks(text.text)) {
+        val start = range.first
+        val end = range.last + 1
+        if (text.getLinkAnnotations(start, end).isNotEmpty()) continue
+        // Links use the "link" preset, which is never monospace, so no monospace font is needed.
+        addStyle(resolve(listOf(WarlockStyle("link").toStyleLayer(presets))).toSpanStyle(null), start, end)
+        val address = text.text.substring(range)
+        addLink(LinkAnnotation.Url(if ("://" in address.take(8)) address else "http://$address"), start, end)
+    }
+}
 
 expect val MatchGroup.range_: IntRange

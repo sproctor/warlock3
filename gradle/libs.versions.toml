@@ -27,7 +27,6 @@ androidx-core-splashscreen = "1.2.0"
 androidxSqlite = "2.7.1"
 antlr-kotlin = "1.0.14"
 appdirs = "2.0.0"
-autolink = "0.12.0"
 clikt = "5.2.1"
 coil = "3.7.0"
 compose = "1.13.0"
@@ -87,7 +86,6 @@ androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-
 androidx-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle" }
 androidx-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 antlr-kotlin-runtime = { module = "com.strumenta:antlr-kotlin-runtime", version.ref = "antlr-kotlin" }
-autolink = { module = "org.nibor.autolink:autolink", version.ref = "autolink" }
 clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
