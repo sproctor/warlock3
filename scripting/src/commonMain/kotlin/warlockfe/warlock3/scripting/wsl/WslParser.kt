@@ -1,8 +1,8 @@
 package warlockfe.warlock3.scripting.wsl
 
-// A label alone on its line, as Wrayth has them, can be anything without a space or colon. One with a
-// statement after it is ours, and is held to letters, digits, "_" and "." so as not to claim that text.
-private val labelRegex = Regex("""([^\s:]+(?=:\s*$)|[A-Za-z0-9_.]+):""")
+// A label is anything without a space or colon, taken as it is: a "%" in one is only a character. The
+// colon in `if("a:b" = %x) then` doesn't make one.
+private val labelRegex = Regex("""(?!if\()([^\s:]+):""", RegexOption.IGNORE_CASE)
 
 /** Parses a script into one [WslLine] per line of [script], so a line's index is its line number less one. */
 internal fun parseWsl(script: String): List<WslLine> {

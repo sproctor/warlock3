@@ -157,6 +157,25 @@ class WslScriptParseTest {
     }
 
     @Test
+    fun aLabelIsAnythingUpToAColon() {
+        for (label in listOf("a-b", "l'ab", "%foo", "x%foo%", "100%", "%{foo}", "(a)", "if", "else")) {
+            val alone = parse("label", "$label:").single()
+            assertEquals(listOf(label), alone.labels)
+            assertEquals("", alone.statement.commandText())
+            val withCommand = parse("label", "$label: put x").single()
+            assertEquals(listOf(label), withCommand.labels)
+            assertEquals("put x", withCommand.statement.commandText())
+        }
+    }
+
+    @Test
+    fun aColonAfterTheFirstWordDoesNotMakeALabel() {
+        for (line in listOf("put say hello:", "put a:b", "if(\"a:b\" = \"a:b\") then put x")) {
+            assertEquals(emptyList(), parse("nolabel", line).single().labels, line)
+        }
+    }
+
+    @Test
     fun punctuationAfterAVariableIsText() {
         fun contentsOf(line: String) = (parse("punctuation", line).single().statement as WslStatement.WslCommand).contents
         for (after in listOf(".", ",", "...", ":")) {
