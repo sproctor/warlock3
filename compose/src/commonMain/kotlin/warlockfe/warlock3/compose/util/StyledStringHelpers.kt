@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import com.eygraber.uri.Uri
 import warlockfe.warlock3.core.client.WarlockAction
 import warlockfe.warlock3.core.text.Background
 import warlockfe.warlock3.core.text.FontConfig
@@ -104,6 +105,8 @@ private fun AnnotatedString.Builder.appendStyledStringLeaf(
     var linksPushed = 0
     leaf.styles.forEach { st ->
         st.action?.let { action ->
+            // The address comes from the game server
+            if (action is WarlockAction.OpenLink && !Uri.parse(action.url).isWebLink()) return@let
             val link =
                 when (action) {
                     is WarlockAction.OpenLink -> {
