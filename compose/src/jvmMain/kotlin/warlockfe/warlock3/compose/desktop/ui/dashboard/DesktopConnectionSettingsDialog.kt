@@ -24,6 +24,7 @@ import org.jetbrains.jewel.ui.component.Text
 import warlockfe.warlock3.compose.shim.WarlockButton
 import warlockfe.warlock3.compose.shim.WarlockDialog
 import warlockfe.warlock3.compose.shim.WarlockOutlinedButton
+import warlockfe.warlock3.compose.shim.WarlockScrollableColumn
 import warlockfe.warlock3.compose.shim.WarlockTextField
 import warlockfe.warlock3.core.sge.ConnectionProxySettings
 
@@ -82,60 +83,66 @@ fun DesktopConnectionSettingsDialog(
         title = "Connection settings",
         onCloseRequest = closeDialog,
         width = 560.dp,
-        height = 520.dp,
+        height = 560.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Name")
-            WarlockTextField(state = nameState, modifier = Modifier.fillMaxWidth())
+            // Scrolls, so that the buttons below stay in view however tall the fields get.
+            WarlockScrollableColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Name")
+                WarlockTextField(state = nameState, modifier = Modifier.fillMaxWidth())
 
-            Text("Window title")
-            WarlockTextField(
-                state = windowTitleState,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Leave blank to use the character name",
-            )
+                Text("Window title")
+                WarlockTextField(
+                    state = windowTitleState,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "Leave blank to use the character name",
+                )
 
-            Text(
-                "In the following settings, \"{host}\" and \"{port}\" are replaced by the values for the game server. " +
-                    "\"{home}\" is replaced by the user home directory.",
-            )
-
-            CheckboxRow(
-                checked = proxyEnabled,
-                onCheckedChange = { proxyEnabled = it },
-                text = "Enable proxy",
-            )
-
-            if (proxyEdited && !proxyEnabled) {
                 Text(
-                    "Proxy settings edited, but the proxy is not enabled and will not be used.",
-                    color = JewelTheme.globalColors.text.warning,
+                    "In the following settings, \"{host}\" and \"{port}\" are replaced by the values for the game server. " +
+                        "\"{home}\" is replaced by the user home directory.",
+                )
+
+                CheckboxRow(
+                    checked = proxyEnabled,
+                    onCheckedChange = { proxyEnabled = it },
+                    text = "Enable proxy",
+                )
+
+                if (proxyEdited && !proxyEnabled) {
+                    Text(
+                        "Proxy settings edited, but the proxy is not enabled and will not be used.",
+                        color = JewelTheme.globalColors.text.warning,
+                    )
+                }
+
+                Text("Lich/proxy launch command")
+                WarlockTextField(
+                    state = proxyCommand,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "ruby lich.rbw -g {host}:{port}",
+                )
+
+                Text("Proxy host")
+                WarlockTextField(
+                    state = proxyHost,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "localhost",
+                )
+
+                Text("Proxy port")
+                WarlockTextField(
+                    state = proxyPort,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "{port}",
                 )
             }
-
-            Text("Lich/proxy launch command")
-            WarlockTextField(
-                state = proxyCommand,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "ruby lich.rbw -g {host}:{port}",
-            )
-
-            Text("Proxy host")
-            WarlockTextField(
-                state = proxyHost,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "localhost",
-            )
-
-            Text("Proxy port")
-            WarlockTextField(
-                state = proxyPort,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "{port}",
-            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

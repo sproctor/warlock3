@@ -148,19 +148,6 @@ class AppContainer private constructor(
         combine(skin, darkMode) { skinMap, isDark -> skinMap.toPresets(isDark) }
             .stateIn(externalScope, SharingStarted.Eagerly, emptyMap())
 
-    // Highlights, names, and variables live in human-editable TOML files (one per character)
-    // rather than the database. The store owns them in memory and persists on every change; a
-    // one-time migration copies any existing rows out of SQLite on first launch.
-    val characterConfigStore = CharacterConfigStore(warlockDirs.configDir, fileSystem)
-
-    // Client-wide settings and the connection/character registry live in their own TOML files
-    // (client.toml, connections.toml), separate from the per-character files above.
-    val clientConfigStore = ClientConfigStore(warlockDirs.configDir, fileSystem)
-
-    // Derived data, refetched from the server whenever it is missing, so it lives with the data
-    // rather than the configuration.
-    val commandListStore = CommandListStore(warlockDirs.dataDir)
-
     /**
      * Where a failed settings *write* goes, so the app can tell the user their changes are being
      * dropped. The app shell observes [SettingsProblems.current] and shows what is in it; nothing
@@ -168,6 +155,19 @@ class AppContainer private constructor(
      * matter and never gets here: it stops the launch (see [SettingsUnreadableException]).
      */
     val settingsProblems = SettingsProblems(warlockDirs.configDir)
+
+    // Highlights, names, and variables live in human-editable TOML files (one per character)
+    // rather than the database. The store owns them in memory and persists on every change; a
+    // one-time migration copies any existing rows out of SQLite on first launch.
+    val characterConfigStore = CharacterConfigStore(warlockDirs.configDir, fileSystem, settingsProblems)
+
+    // Client-wide settings and the connection/character registry live in their own TOML files
+    // (client.toml, connections.toml), separate from the per-character files above.
+    val clientConfigStore = ClientConfigStore(warlockDirs.configDir, fileSystem, settingsProblems)
+
+    // Derived data, refetched from the server whenever it is missing, so it lives with the data
+    // rather than the configuration.
+    val commandListStore = CommandListStore(warlockDirs.dataDir)
 
     val variableRepository = VariableRepository(characterConfigStore)
     val characterRepository = CharacterRepository(clientConfigStore)

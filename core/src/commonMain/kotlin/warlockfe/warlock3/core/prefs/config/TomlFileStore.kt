@@ -16,6 +16,7 @@ import kotlinx.io.readString
 import kotlinx.io.writeString
 import kotlinx.serialization.KSerializer
 import warlockfe.warlock3.core.prefs.SettingsProblem
+import warlockfe.warlock3.core.prefs.SettingsProblems
 import warlockfe.warlock3.core.prefs.SettingsUnreadableException
 import warlockfe.warlock3.core.prefs.describeForUser
 
@@ -40,10 +41,15 @@ internal class TomlFileStore<T>(
     private val elementKey: (TomlElement) -> Any? = CONFIG_ELEMENT_KEY,
     // Fills in any missing ids etc.; returns the normalized value and whether anything changed.
     private val normalize: (T) -> Pair<T, Boolean> = { it to false },
+    private val settingsProblems: SettingsProblems,
 ) {
     private val writeMutex = Mutex()
     private val state = MutableStateFlow(default)
     private var template: TomlElement? = null
+
+    // Whether the last save failed, so that memory is ahead of the file. The next [mutate] then
+    // builds on memory: reading the file back would undo the user's change.
+    private var unsaved = false
 
     // A StateFlow already conflates and only emits distinct values, so it's returned as-is.
     fun observe(): Flow<T> = state
@@ -63,18 +69,20 @@ internal class TomlFileStore<T>(
         }
     }
 
-    suspend fun mutate(transform: (T) -> T) {
+    /** Returns whether the change was saved; one that was not is still made in memory. */
+    suspend fun mutate(transform: (T) -> T): Boolean {
+        var saved = false
         writeMutex.withLock {
-            fileSystem.ensureParentDir(path)
             withFileLock(lockFile()) {
                 val onDisk = readFile()
                 if (onDisk != null) template = onDisk.first
-                val base = onDisk?.second ?: state.value
+                val base = onDisk?.second?.takeUnless { unsaved } ?: state.value
                 val updated = transform(base)
                 state.value = updated
-                persist(updated)
+                saved = persist(updated)
             }
         }
+        return saved
     }
 
     /** True when [changed] is this store's file, so a watcher can dispatch reloads. */
@@ -86,6 +94,7 @@ internal class TomlFileStore<T>(
             val read = readFile() ?: return@withLock
             if (state.value != read.second) {
                 template = read.first
+                unsaved = false
                 state.value = read.second
             }
         }
@@ -120,16 +129,14 @@ internal class TomlFileStore<T>(
         }.getOrNull()
     }
 
-    private fun persist(config: T) {
-        runCatching {
-            fileSystem.ensureParentDir(path)
-            val text = toml.encodeWithTemplate(serializer, config, template, elementKey)
-            fileSystem.writeTextAtomically(path, text)
-            template = toml.parseToTomlTable(text)
-        }.onFailure {
-            Logger.e(it) { "Failed to write config file $path" }
-        }
-    }
+    private fun persist(config: T): Boolean =
+        settingsProblems
+            .reportingSave(path, what = path.name) {
+                fileSystem.ensureParentDir(path)
+                val text = toml.encodeWithTemplate(serializer, config, template, elementKey)
+                fileSystem.writeTextAtomically(path, text)
+                template = toml.parseToTomlTable(text)
+            }.also { unsaved = !it }
 
     private fun lockFile(): Path = Path(path.parent ?: path, path.name + ".lock")
 }

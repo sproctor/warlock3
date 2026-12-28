@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.io.IOException
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import warlockfe.warlock3.core.prefs.dao.AliasDao
@@ -267,6 +268,55 @@ class ConfigMigrationTest {
             assertEquals("LIGHT", clientStore.currentClient().theme)
             assertEquals(false, clientStore.currentClient().markLinks)
             assertEquals(500, clientStore.currentClient().scrollback)
+        }
+
+    @Test
+    fun aFileThatCannotBeWrittenIsRetried_andTheRestLeftAlone() =
+        runBlocking {
+            val (store, clientStore) = stores()
+            val variablesFile = Path(Path(Path(Path(dir, "characters"), "gs4"), "tholan"), "variables.toml")
+            breakWrites(variablesFile)
+            val migration =
+                buildMigration(
+                    store = store,
+                    clientStore = clientStore,
+                    characters = listOf(tholan),
+                    variables = mapOf(variable(tholan, "100")),
+                    aliases = mapOf(tholan.id to listOf(AliasEntity(Uuid.random(), tholan.id, "k", "kill"))),
+                    clientSettings = listOf(ClientSettingEntity("theme", "DARK")),
+                )
+            assertFailsWith<IOException> { migration.migrateIfNeeded() }
+
+            // The rest made it, and what could not be saved is there for this session.
+            assertEquals(
+                "k",
+                store
+                    .current(tholan.id)
+                    .aliases
+                    .single()
+                    .pattern,
+            )
+            assertEquals("DARK", clientStore.currentClient().theme)
+            assertEquals("100", store.current(tholan.id).variables["health"])
+
+            // The user deletes an alias before the next launch, which must not bring it back.
+            store.mutate(tholan.id) { it.copy(aliases = emptyList()) }
+            store.load()
+            assertTrue(store.current(tholan.id).variables.isEmpty())
+            assertFailsWith<IOException> { migration.migrateIfNeeded() }
+            assertTrue(store.current(tholan.id).aliases.isEmpty())
+
+            mendWrites(variablesFile)
+            store.load()
+            migration.migrateIfNeeded()
+            store.load()
+            assertEquals("100", store.current(tholan.id).variables["health"])
+            assertTrue(store.current(tholan.id).aliases.isEmpty())
+
+            // Done now.
+            store.mutate(tholan.id) { it.copy(variables = emptyMap()) }
+            migration.migrateIfNeeded()
+            assertTrue(store.current(tholan.id).variables.isEmpty())
         }
 
     @Test

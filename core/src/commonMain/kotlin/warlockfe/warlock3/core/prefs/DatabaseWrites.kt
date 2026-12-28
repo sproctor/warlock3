@@ -7,6 +7,8 @@ import kotlinx.coroutines.withContext
 
 private val logger = Logger.withTag("DatabaseWrites")
 
+private const val DATABASE = "database"
+
 /**
  * Runs a settings write against SQLite, holding it open across cancellation and reporting a failure
  * to store it to [problems] -- and so to the user -- instead of throwing.
@@ -31,12 +33,12 @@ suspend fun persistToDatabase(
     withContext(NonCancellable) {
         try {
             write()
-            problems.recordSuccess()
+            problems.recordSuccess(DATABASE)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             logger.e(e) { "Failed to save $what" }
-            problems.recordSaveFailure(what = what, reason = e.describeForUser())
+            problems.recordSaveFailure(what = what, reason = e.describeForUser(), destination = DATABASE)
         }
     }
 }
