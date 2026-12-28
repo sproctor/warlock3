@@ -24,7 +24,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 // GemStone's <worldEvent> notices, listed in the World Events window until they expire.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -32,6 +35,9 @@ class WraythWorldEventTests {
     private val registry = RecordingWindowRegistry()
     private val events = mutableListOf<ClientEvent>()
     private val streamLines = mutableListOf<ClientTextEvent>()
+
+    // How far the time of day has run ahead of the timers
+    private var slept = Duration.ZERO
 
     // As GemStone sends it at login, on a line of its own
     private val declaredEvent =
@@ -63,6 +69,19 @@ class WraythWorldEventTests {
             runCurrent()
             assertEquals(listOf("Landing: A long one"), registry.shownLines("worldEvents"))
             advanceTimeBy(3.minutes)
+            runCurrent()
+            assertEquals(emptyList(), registry.shownLines("worldEvents"))
+        }
+
+    @Test
+    fun anEventThatRanOutWhileTheDeviceSleptGoesWithinAMinuteOfWaking() =
+        withClient("<mode id=\"GAME\"/>", "<worldEvent realm=\"Landing\" expires=\"30\">A notice</worldEvent>") {
+            advanceTimeBy(5.minutes)
+            runCurrent()
+            // Asleep, the time of day moves on and the timers do not.
+            slept = 40.minutes
+            assertEquals(listOf("Landing: A notice"), registry.shownLines("worldEvents"))
+            advanceTimeBy(1.minutes)
             runCurrent()
             assertEquals(emptyList(), registry.shownLines("worldEvents"))
         }
@@ -101,6 +120,10 @@ class WraythWorldEventTests {
                 ioDispatcher = dispatcher,
                 socket = ScriptedSocket(lines.toList()),
                 commandListStore = null,
+                clock =
+                    object : Clock {
+                        override fun now() = Instant.fromEpochMilliseconds(testScheduler.currentTime) + slept
+                    },
             )
         backgroundScope.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
             client.eventFlow.collect { events += it }

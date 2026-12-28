@@ -164,6 +164,8 @@ class WraythClient(
     // The lines of the streams scripts are watching; the parse loop skips the rest. Given by a
     // test, to count what is sent.
     private val streamLineFeed: StreamLineFeed = StreamLineFeed(),
+    // The time of day world events expire by. Given by a test, whose time is virtual.
+    private val clock: Clock = Clock.System,
 ) : WarlockClient {
     private val writeContext = ioDispatcher.limitedParallelism(1)
 
@@ -1375,8 +1377,15 @@ class WraythClient(
             streamLineFeed.send(ClientTextEvent(text.toText(), stream.id))
         }
         notifyListeners(ClientOpenWindowEvent(name = WORLD_EVENTS_WINDOW))
+        val expiresAt = clock.now() + event.expiresInMinutes.minutes
         scope.launch {
-            delay(event.expiresInMinutes.minutes)
+            // Looks at the clock every minute rather than waiting once for the whole time: the
+            // timer behind delay stops while the device sleeps, and the notice's time does not.
+            while (true) {
+                val remaining = expiresAt - clock.now()
+                if (remaining <= Duration.ZERO) break
+                delay(minOf(remaining, 1.minutes))
+            }
             stream.updateComponent(component, StyledString())
         }
     }
