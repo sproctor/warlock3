@@ -3,7 +3,6 @@ package warlockfe.warlock3.compose.ui.window
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import kotlin.math.abs
 
@@ -27,15 +26,14 @@ import kotlin.math.abs
  * Heights are keyed by [StreamLine.serialNumber] (stable across buffer trimming and re-filtering)
  * rather than by list index, which shifts whenever the scrollback buffer drops its oldest lines.
  *
- * The geometry is derived from a [prefixSums] snapshot that is rebuilt only when a height, a line's
- * visibility, or the line set changes - not on every scroll - so the per-frame `contentSize` /
- * `scrollOffset` reads the scrollbar makes while dragging are O(1) instead of re-summing the buffer.
+ * The geometry is derived from [prefixSums], rebuilt only when a height, a line's visibility, or the
+ * line set has changed - not on every scroll - so the per-frame `contentSize` / `scrollOffset` reads
+ * the scrollbar makes while dragging are O(1) instead of re-summing the buffer.
  *
  * @param state the backing list state.
- * @param itemCount current number of lines (must match the lazy list's item count).
- * @param keyAt stable serial number of the line at an index, or null if out of range.
- * @param isRendered whether the line at an index paints a non-zero-height row (see
- *   [rendersContent]); hidden/collapsed lines occupy a zero-height slot and must contribute 0.
+ * @param lines the current lines, which must be the lazy list's items.
+ * @param openWindows the open windows, which decide the lines that paint a non-zero-height row (see
+ *   [rendersContent]); hidden/collapsed lines occupy a zero-height slot and contribute 0.
  * @param measuredHeights cache of measured heights by serial number, populated by the caller as
  *   items are laid out. Keep it across width and style changes: those leave entries stale by
  *   whatever the re-wrap changed, which still estimates far better than having no height at all, and
@@ -45,61 +43,64 @@ import kotlin.math.abs
 @Stable
 class LazyListMeasuredScrollModel(
     private val state: LazyListState,
-    private val itemCount: () -> Int,
-    private val keyAt: (index: Int) -> Long?,
-    private val isRendered: (index: Int) -> Boolean,
+    private val lines: () -> List<StreamLine>,
+    private val openWindows: () -> List<String>,
     private val measuredHeights: SnapshotStateMap<Long, Int>,
 ) {
-    /** Mean of the known heights, the fallback for any line not yet measured. */
-    private val averageHeight =
-        derivedStateOf {
-            var sum = 0L
-            var count = 0
-            for (height in measuredHeights.values) {
-                if (height > 0) {
-                    sum += height
-                    count++
-                }
-            }
-            if (count == 0) 0.0 else sum.toDouble() / count
-        }
+    private var cachedSums: PrefixSums? = null
 
     /**
-     * Running prefix sums of the line heights: `prefixSums[i]` is the summed height of lines
-     * `0 until i`, so `prefixSums[itemCount]` is the whole content (excluding the list's content
-     * padding). Backed by [derivedStateOf] so it rebuilds only when a height, a line's visibility, or
-     * the line set changes - never on a plain scroll - which keeps `contentSize` and `scrollOffset`
-     * O(1) per read.
+     * Running prefix sums of the line heights: `prefixSums()[i]` is the summed height of lines
+     * `0 until i`, so the last entry is the whole content (excluding the list's content padding).
+     *
+     * Cached by hand rather than with `derivedStateOf`, which Compose recalculates on every change to
+     * tell whether the result differs. Scrolling into lines that have never rendered measures a
+     * screenful of them, one change each, and summing the whole buffer for each made dragging the
+     * scrollbar slow. This sums it once, for the next read. It also reads each piece of snapshot
+     * state once and not once a line, as the tracked reads cost far more than the arithmetic.
      */
-    private val prefixSums =
-        derivedStateOf {
-            val count = itemCount()
-            val average = averageHeight.value
-            val sums = DoubleArray(count + 1)
-            var total = 0.0
-            for (i in 0 until count) {
-                sums[i] = total
-                total += heightOf(i, average)
+    private fun prefixSums(): DoubleArray {
+        val lines = lines()
+        val openWindows = openWindows()
+        val heights = measuredHeights.toMap()
+        cachedSums?.let { cached ->
+            if (cached.lines === lines && cached.openWindows == openWindows && cached.heights === heights) {
+                return cached.sums
             }
-            sums[count] = total
-            sums
         }
+        val average = averageOf(heights.values)
+        val sums = DoubleArray(lines.size + 1)
+        var total = 0.0
+        for (i in lines.indices) {
+            sums[i] = total
+            if (lines.rendersContent(i, openWindows)) {
+                total += heights[lines[i].serialNumber]?.toDouble() ?: average
+            }
+        }
+        sums[lines.size] = total
+        cachedSums = PrefixSums(lines, openWindows, heights, sums)
+        return sums
+    }
 
-    private fun heightOf(
-        index: Int,
-        average: Double,
-    ): Double {
-        if (!isRendered(index)) return 0.0
-        val key = keyAt(index) ?: return average
-        return measuredHeights[key]?.toDouble() ?: average
+    /** Mean of the known heights, the fallback for any line not yet measured. */
+    private fun averageOf(heights: Collection<Int>): Double {
+        var sum = 0L
+        var count = 0
+        for (height in heights) {
+            if (height > 0) {
+                sum += height
+                count++
+            }
+        }
+        return if (count == 0) 0.0 else sum.toDouble() / count
     }
 
     /** Total height of the content, summing measured heights and estimating the rest. */
     val contentSize: Double
         get() {
-            val sums = prefixSums.value
+            val sums = prefixSums()
             // Content padding is read live here (cheap, and changes only on a relayout) rather than
-            // inside the prefix-sum derivation, so that scrolling does not invalidate the sums. This
+            // summed with the lines, so that scrolling does not invalidate the sums. This
             // matches the stock adapter, which adds beforeContentPadding + afterContentPadding so the
             // scrollable range (contentSize - viewportSize) reaches the list's true bottom.
             val info = state.layoutInfo
@@ -115,7 +116,7 @@ class LazyListMeasuredScrollModel(
     /** Distance from the top of the content to the top of the viewport. */
     val scrollOffset: Double
         get() {
-            val sums = prefixSums.value
+            val sums = prefixSums()
             val first = state.firstVisibleItemIndex.coerceIn(0, sums.size - 1)
             return sums[first] + state.firstVisibleItemScrollOffset
         }
@@ -139,7 +140,7 @@ class LazyListMeasuredScrollModel(
     }
 
     private suspend fun snapTo(scrollOffset: Double) {
-        val sums = prefixSums.value
+        val sums = prefixSums()
         val count = sums.size - 1
         if (count <= 0) return
         val target = scrollOffset.coerceAtLeast(0.0)
@@ -151,4 +152,12 @@ class LazyListMeasuredScrollModel(
         }
         state.scrollToItem(count - 1)
     }
+
+    /** The [sums] of [lines], and what they were worked out from. */
+    private class PrefixSums(
+        val lines: List<StreamLine>,
+        val openWindows: List<String>,
+        val heights: Map<Long, Int>,
+        val sums: DoubleArray,
+    )
 }

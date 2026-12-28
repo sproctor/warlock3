@@ -336,13 +336,8 @@ private fun WindowViewContent(
                     remember(measuredHeights) {
                         LazyListMeasuredScrollModel(
                             state = scrollState,
-                            itemCount = { currentLines.value.size },
-                            keyAt = { index -> currentLines.value.getOrNull(index)?.serialNumber },
-                            isRendered = { index ->
-                                val list = currentLines.value
-                                index in list.indices &&
-                                    list.rendersContent(index, currentOpenWindows.value)
-                            },
+                            lines = { currentLines.value },
+                            openWindows = { currentOpenWindows.value },
                             measuredHeights = measuredHeights,
                         )
                     }
