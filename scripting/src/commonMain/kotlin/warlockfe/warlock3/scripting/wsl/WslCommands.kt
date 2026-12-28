@@ -100,7 +100,7 @@ val wslCommands =
                         }
                     },
                     "return" to { context, _ -> context.gosubReturn() },
-                    "save" to { context, args -> context.setScriptVariable("s", WslString(args)) },
+                    "save" to { context, args -> context.setScriptVariable("s", WslString(args.firstArgument())) },
                     "send" to { context, args -> context.sendCommand(args) },
                     "setarray" to ::setArray,
                     "setvariable" to { context, args ->
@@ -133,6 +133,12 @@ val wslCommands =
                     },
                 ),
             )
+            // Whether there are any arguments left
+            put("if_0") { context, args ->
+                if (context.lookupVariable("0")?.toText()?.isNotBlank() == true) {
+                    context.executeCommand(args)
+                }
+            }
             putAll(
                 (1..9).map { "if_$it" to ifNCommand(it) },
             )
@@ -200,9 +206,10 @@ private suspend fun counter(
     val (operator, operandString) = args.splitFirstWord()
     val operand =
         operandString?.let {
-            it.toDoubleOrNull() ?: throw WslRuntimeException("Counter operand must be a number")
-        } ?: 1.0
-    val current = context.lookupVariable("c")?.toNumber() ?: 0.0
+            it.toDoubleOrNull()?.toLong() ?: throw WslRuntimeException("Counter operand must be a number")
+        } ?: 1
+    // Whole numbers only, as in Wrayth, where scripts build label names from the counter.
+    val current = context.lookupVariable("c")?.toNumber()?.toLong() ?: 0
     val result =
         when (operator.lowercase()) {
             "set" -> {
@@ -222,7 +229,7 @@ private suspend fun counter(
             }
 
             "divide" -> {
-                if (operand == 0.0) {
+                if (operand == 0L) {
                     throw WslRuntimeException("Cannot divide by 0")
                 }
                 current / operand
@@ -232,7 +239,7 @@ private suspend fun counter(
                 throw WslRuntimeException("Unsupported counter operator")
             }
         }
-    context.setScriptVariable("c", WslNumber(result))
+    context.setScriptVariable("c", WslNumber(result.toDouble()))
 }
 
 private suspend fun setDebugLevel(

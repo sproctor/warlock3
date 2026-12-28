@@ -3,13 +3,12 @@ package warlockfe.warlock3.scripting.wsl
 import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.timeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.files.FileSystem
 import warlockfe.warlock3.core.client.ClientNavEvent
 import warlockfe.warlock3.core.client.ClientPromptEvent
@@ -38,7 +37,6 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.plusAssign
 import kotlin.concurrent.atomics.update
 import kotlin.math.max
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -74,6 +72,9 @@ class WslContext(
                 "casttime" to WslVariable { client.castTimeEnd.value },
                 "roomid" to WslVariable { client.roomId.value },
                 "variables" to WslVariables(this),
+                // What the counter and save commands set, which can be used before either has run.
+                "c" to WslNumber(0.0),
+                "s" to WslString(""),
             ),
         )
 
@@ -123,6 +124,7 @@ class WslContext(
     }
 
     suspend fun executeCommand(commandLine: String) {
+        if (commandLine.isBlank()) return
         val lineNumber = currentFrame.lineNumber
         log(ScriptLoggingLevel.VERBOSE, "Line $lineNumber: $commandLine")
 
@@ -277,10 +279,12 @@ class WslContext(
         currentFrame.goto(index)
     }
 
-    private fun findLabel(label: String): Int =
-        lines.indexOfFirst { line ->
-            line.labels.any { it.equals(other = label, ignoreCase = true) }
+    private fun findLabel(label: String): Int {
+        val name = label.removeSuffix(":")
+        return lines.indexOfFirst { line ->
+            line.labels.any { it.equals(other = name, ignoreCase = true) }
         }
+    }
 
     fun gosub(
         label: String,
@@ -348,34 +352,34 @@ class WslContext(
         matches += match
     }
 
-    @OptIn(FlowPreview::class)
+    /** Goes to the label of the first match, or to the next line when there is none in [timeout] seconds. */
     suspend fun matchWait(timeout: Float?) {
         if (matches.isEmpty()) {
             throw WslRuntimeException("matchWait called with no matches")
         }
 
         try {
-            client.eventFlow
-                .let {
-                    if (timeout != null) {
-                        val millis = (timeout * 1000).toLong()
-                        it.timeout(millis.milliseconds)
-                    } else {
-                        it
-                    }
-                }.first { event ->
-                    if (event is ClientTextEvent && scriptInstance.status == ScriptStatus.Running) {
-                        for (match in matches) {
-                            val text = match.match(event.text, currentFrame) ?: continue
-                            log(ScriptLoggingLevel.DEBUG, "matched \"${match.label}\": $text")
-                            goto(match.label)
-                            return@first true
-                        }
-                    }
-                    false
-                }
+            if (timeout == null) {
+                gotoFirstMatch()
+            } else if (withTimeoutOrNull(timeout.toDouble().seconds) { gotoFirstMatch() } == null) {
+                log(ScriptLoggingLevel.DEBUG, "matchwait timed out")
+            }
         } finally {
             matches.clear()
+        }
+    }
+
+    private suspend fun gotoFirstMatch() {
+        client.eventFlow.first { event ->
+            if (event is ClientTextEvent && scriptInstance.status == ScriptStatus.Running) {
+                for (match in matches) {
+                    val text = match.match(event.text, currentFrame) ?: continue
+                    log(ScriptLoggingLevel.DEBUG, "matched \"${match.label}\": $text")
+                    goto(match.label)
+                    return@first true
+                }
+            }
+            false
         }
     }
 

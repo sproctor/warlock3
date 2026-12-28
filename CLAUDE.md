@@ -53,14 +53,14 @@ The project is organized into 7 Gradle modules:
   - `compass/`, `text/`, `window/`, `util/` — Supporting domain packages
 - **`wrayth/`** — SGE network protocol parsing: `WraythLineParser` splits a line into tags and text, `WraythProtocolHandler` turns those into events
 - **`telnet/`** — Client for plain telnet MUDs: option negotiation (`TelnetDecoder`), a UTF-8/Latin-1 text decoder, an ANSI SGR parser, GMCP (`Char.Vitals` → the status-bar vitals panel, `Room.Info` exits → the compass, `Char.Items` → the hands, `Client.GUI` → a Lua script the MUD sends, run by the scripting engine; see `docs/mud-scripts.md`), and `TelnetClient`, a second `WarlockClient` beside `WraythClient`. Does not depend on `wrayth/`: its plain/TLS sockets come from `core.network`, as Wrayth's do
-- **`scripting/`** — Scripting engine (ANTLR-based WSL plus Lua via lua-kmp, all platforms)
+- **`scripting/`** — Scripting engine (WSL, which also runs Wrayth's own scripts, plus Lua via lua-kmp, all platforms)
 - **`compose/`** — Multiplatform Compose UI components (dashboard, game screen, settings, themes)
 - **`desktopApp/`** — JVM desktop entry point (`Main.kt`), uses Jewel for native look & feel
 - **`androidApp/`** — Android wrapper around the compose module
 
 ## Key Architectural Patterns
 
-**ANTLR Parsing**: WSL scripts are parsed with ANTLR grammars (`.g4` files in `scripting/`) that auto-generate Kotlin code during the build.
+**WSL**: Wrayth's scripts must run unchanged, so what a line means is settled by the real client, not by our parser. `WraythCompatibilityTest` holds what it did.
 
 **Room Database**: Preferences are persisted via Room with DAOs, repositories, mappers, and export functionality. Schema is managed via Room migrations.
 

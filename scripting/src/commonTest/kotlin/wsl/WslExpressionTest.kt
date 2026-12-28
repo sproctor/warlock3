@@ -201,12 +201,46 @@ class WslExpressionTest {
             assertTrue(backgroundScope.eval("1 < 2 and 3 > 2").toBoolean())
         }
 
+    @Test
+    fun precedence() =
+        runTest {
+            for ((expression, expected) in listOf(
+                "10 - 3 - 2" to "5",
+                "true or false and false" to "true",
+                "1 + 1 = 2 and \"ab\" + \"c\" contains \"bc\"" to "true",
+                "1 < 2 = true" to "true",
+                "not false and false" to "false",
+                "not exists missing" to "true",
+                "2 * (1 + 2) >= 6 && !false || false" to "true",
+            )) {
+                assertEquals(expected, backgroundScope.eval(expression).toText(), expression)
+            }
+        }
+
+    @Test
+    fun onlyAQuoteAndABackslashAreEscapedInAString() =
+        runTest {
+            assertEquals("a\"b", backgroundScope.eval(""""a\"b"""").toText())
+            assertEquals("a\\", backgroundScope.eval(""""a\\"""").toText())
+            assertTrue(backgroundScope.eval(""""order 66" containsre "/\d+$/"""").toBoolean())
+        }
+
+    @Test
+    fun aVariableCanBeWrittenWithPercents() =
+        runTest {
+            for (expression in listOf("x + 1", "%x + 1", "%x% + 1", "\"%x%\" + 1", "\"%x\" + 1")) {
+                val value = backgroundScope.eval(expression) { setScriptVariableRaw("x", WslNumber(5.0)) }
+                assertEquals("6", value.toText(), expression)
+            }
+        }
+
     // --- infix contains ---
 
     @Test
     fun containsSubstring() =
         runTest {
             assertTrue(backgroundScope.eval("\"hello\" contains \"ell\"").toBoolean())
+            assertTrue(backgroundScope.eval("\"hello\" contains \"ELL\"").toBoolean())
             assertFalse(backgroundScope.eval("\"hello\" contains \"xyz\"").toBoolean())
         }
 

@@ -182,23 +182,23 @@ class WslValueTest {
     fun compareWith_numeric() {
         val five = WslNumber(5.0)
         val three = WslNumber(3.0)
-        assertTrue(five.compareWith(WslComparisonOperator.GT, three))
-        assertFalse(five.compareWith(WslComparisonOperator.LT, three))
-        assertTrue(five.compareWith(WslComparisonOperator.GTE, WslNumber(5.0)))
-        assertTrue(five.compareWith(WslComparisonOperator.LTE, WslNumber(5.0)))
+        assertTrue(five.compareWith(three) > 0)
+        assertFalse(five.compareWith(three) < 0)
+        assertTrue(five.compareWith(WslNumber(5.0)) >= 0)
+        assertTrue(five.compareWith(WslNumber(5.0)) <= 0)
     }
 
     @Test
     fun compareWith_string() {
         val apple = WslString("apple")
         val banana = WslString("banana")
-        assertTrue(apple.compareWith(WslComparisonOperator.LT, banana))
-        assertFalse(apple.compareWith(WslComparisonOperator.GT, banana))
+        assertTrue(apple.compareWith(banana) < 0)
+        assertFalse(apple.compareWith(banana) > 0)
     }
 
     @Test
     fun compareWith_numericStringsCompareNumerically() {
         // "10" > "9" numerically, even though lexically "10" < "9"
-        assertTrue(WslString("10").compareWith(WslComparisonOperator.GT, WslString("9")))
+        assertTrue(WslString("10").compareWith(WslString("9")) > 0)
     }
 }

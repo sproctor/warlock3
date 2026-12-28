@@ -27,15 +27,13 @@ interface WslValue {
 
     fun isNull(): Boolean = false
 
-    fun compareWith(
-        operator: WslComparisonOperator,
-        other: WslValue,
-    ): Boolean {
+    /** Negative, zero or positive, as this comes before, with or after [other]. */
+    fun compareWith(other: WslValue): Int =
         if (isNumeric() && other.isNumeric()) {
-            return compare(operator, toNumber(), other.toNumber())
+            toNumber().compareTo(other.toNumber())
+        } else {
+            toText().compareTo(other.toText())
         }
-        return compare(operator, toText(), other.toText())
-    }
 }
 
 class WslBoolean(
@@ -189,15 +187,3 @@ class WslMap(
 
     override fun isMap(): Boolean = true
 }
-
-private fun <T> compare(
-    operator: WslComparisonOperator,
-    value1: Comparable<T>,
-    value2: T,
-): Boolean =
-    when (operator) {
-        WslComparisonOperator.GT -> value1 > value2
-        WslComparisonOperator.LT -> value1 < value2
-        WslComparisonOperator.GTE -> value1 >= value2
-        WslComparisonOperator.LTE -> value1 <= value2
-    }

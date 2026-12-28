@@ -38,4 +38,10 @@ class ArgumentParserTest {
     fun parseArguments_multipleSpaces() {
         assertEquals(listOf("foo", "bar"), parseArguments("foo   bar"))
     }
+
+    @Test
+    fun parseArguments_emptyQuotes() {
+        assertEquals(listOf("foo", "", "bar", ""), parseArguments("foo \"\" bar \"\""))
+        assertEquals(emptyList(), parseArguments("  "))
+    }
 }
