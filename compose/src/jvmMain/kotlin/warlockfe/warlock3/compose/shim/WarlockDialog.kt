@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -24,6 +25,9 @@ import warlockfe.warlock3.compose.desktop.theme.WarlockDialogTitleBar
 import warlockfe.warlock3.compose.generated.resources.Res
 import warlockfe.warlock3.compose.generated.resources.app_icon
 import warlockfe.warlock3.compose.util.ProvideSafeClipboard
+
+/** The margin around the content of a dialog window. */
+internal val WarlockDialogMargin = 16.dp
 
 @Suppress("ktlint:compose:modifier-missing-check")
 @Composable
@@ -52,9 +56,9 @@ fun WarlockDialog(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .padding(16.dp),
+                            .padding(WarlockDialogMargin),
                 ) {
-                    content()
+                    CompositionLocalProvider(LocalScrollbarMargin provides WarlockDialogMargin, content = content)
                 }
             }
         }

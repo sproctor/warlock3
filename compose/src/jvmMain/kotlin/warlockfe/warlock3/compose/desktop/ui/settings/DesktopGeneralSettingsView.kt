@@ -67,7 +67,7 @@ fun DesktopGeneralSettingsView(
             allowGlobal = true,
         )
         Spacer(Modifier.height(16.dp))
-        WarlockScrollableColumn {
+        WarlockScrollableColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
             val maxLinesValue = rememberTextFieldState()
             LaunchedEffect(Unit) {
                 val initialMaxLines =

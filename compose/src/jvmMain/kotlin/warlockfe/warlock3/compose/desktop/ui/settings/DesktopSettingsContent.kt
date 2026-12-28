@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import warlockfe.warlock3.compose.crash.CrashReporting
+import warlockfe.warlock3.compose.ui.settings.ActionsView
 import warlockfe.warlock3.compose.ui.settings.AliasView
 import warlockfe.warlock3.compose.ui.settings.AlterationsView
 import warlockfe.warlock3.compose.ui.settings.HighlightsView
@@ -134,7 +135,7 @@ private fun SettingsPageContent(
             }
 
             SettingsPage.Actions -> {
-                DesktopActionsView(
+                ActionsView(
                     viewModel = viewModel { settingsViewModelFactory.actions(currentCharacter) },
                     allCharacters = characters,
                 )
