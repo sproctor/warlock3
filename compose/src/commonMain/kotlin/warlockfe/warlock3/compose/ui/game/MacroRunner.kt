@@ -32,7 +32,6 @@ import warlockfe.warlock3.core.macro.MacroToken
 import warlockfe.warlock3.core.macro.parseMacro
 import warlockfe.warlock3.core.prefs.repositories.MacroRepository
 import warlockfe.warlock3.core.prefs.repositories.VariableRepository
-import warlockfe.warlock3.core.text.StyledString
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -88,17 +87,7 @@ internal class MacroRunner(
         val macroString = macros.value[event.toKeyCombo()]
 
         if (macroString != null) {
-            val tokens = parseMacro(macroString)
-
-            if (tokens == null) {
-                scope.launch {
-                    client.print(StyledString("Invalid macro: $macroString"))
-                }
-                return false
-            }
-
-            execute(tokens)
-
+            execute(parseMacro(macroString))
             return true
         }
 
