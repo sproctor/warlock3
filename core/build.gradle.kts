@@ -1,9 +1,7 @@
 @file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 
 import com.android.build.api.withAndroid
-import com.strumenta.antlrkotlin.gradle.AntlrKotlinTask
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -11,7 +9,6 @@ plugins {
     alias(libs.plugins.android.lint)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room.schema)
-    alias(libs.plugins.antlr.kotlin)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -26,41 +23,6 @@ val lwjglNatives: String =
             else -> if (arm) "natives-linux-arm64" else "natives-linux"
         }
     }
-
-val generateKotlinGrammarSource =
-    tasks.register<AntlrKotlinTask>("generateKotlinGrammarSource") {
-
-        dependsOn("cleanGenerateKotlinGrammarSource")
-
-        // ANTLR .g4 files are under {example-project}/antlr
-        // Only include *.g4 files. This allows tools (e.g., IDE plugins)
-        // to generate temporary files inside the base path
-        source =
-            fileTree(layout.projectDirectory.dir("src/commonMain/antlr")) {
-                include("**/*.g4")
-            }
-
-        // We want the generated source files to have this package name
-        val pkgName = "warlockfe.warlock3.core.parsers.generated"
-        packageName = pkgName
-
-        // We want visitors alongside listeners.
-        // The Kotlin target language is implicit, as is the file encoding (UTF-8)
-        arguments = listOf("-visitor")
-
-        // Generated files are outputted inside build/generatedAntlr/{package-name}
-        val outDir = "generatedAntlr/${pkgName.replace(".", "/")}"
-        outputDirectory =
-            layout.buildDirectory
-                .dir(outDir)
-                .get()
-                .asFile
-    }
-
-// This may or may not be needed
-project.tasks.withType<KotlinCompilationTask<*>>().configureEach {
-    dependsOn.add(generateKotlinGrammarSource)
-}
 
 val skipIos = (findProperty("iosSkip") as? String)?.toBoolean() == true
 
@@ -112,9 +74,6 @@ kotlin {
 
     sourceSets {
         commonMain {
-            kotlin {
-                srcDir(generateKotlinGrammarSource)
-            }
             dependencies {
                 api(libs.kotlinx.io.core)
                 api(libs.kotlinx.coroutines.core)
@@ -138,8 +97,6 @@ kotlin {
                 api(libs.ktor.client.core)
                 implementation(libs.ktor.client.cio)
                 implementation(libs.kotlinx.serialization.json)
-
-                implementation(libs.antlr.kotlin.runtime)
             }
         }
         getByName("commonJvmAndroidMain") {

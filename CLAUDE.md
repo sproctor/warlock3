@@ -45,7 +45,7 @@ The project is organized into 7 Gradle modules:
 - **`core/`** — Multiplatform business logic. One Gradle module; these are its packages under `warlockfe.warlock3.core`, not sub-modules:
   - `client/` — Game client, networking, character data
   - `sge/` — SGE-specific protocol handling
-  - `macro/` — ANTLR-based macro language parser
+  - `macro/` — Macro language parser
   - `prefs/` — Preferences & configuration (Room database)
   - `script/` — Script handling
   - `mudmobile/` — MUD Mobile integration (REST client, settings sync)
@@ -60,7 +60,7 @@ The project is organized into 7 Gradle modules:
 
 ## Key Architectural Patterns
 
-**ANTLR Parsing**: Macro and scripting use ANTLR grammars (`.g4` files) that auto-generate Kotlin code during the build. Grammar files live alongside their respective modules.
+**ANTLR Parsing**: WSL scripts are parsed with ANTLR grammars (`.g4` files in `scripting/`) that auto-generate Kotlin code during the build.
 
 **Room Database**: Preferences are persisted via Room with DAOs, repositories, mappers, and export functionality. Schema is managed via Room migrations.
 
