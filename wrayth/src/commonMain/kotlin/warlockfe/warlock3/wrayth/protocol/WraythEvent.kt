@@ -265,3 +265,10 @@ data class WraythMenuItemEvent(
 data class WraythResourceEvent(
     val picture: String,
 ) : WraythEvent
+
+/** A `<worldEvent>` notice, which stands for [expiresInMinutes] from when it arrives. */
+data class WraythWorldEventEvent(
+    val realm: String,
+    val message: String,
+    val expiresInMinutes: Int,
+) : WraythEvent
