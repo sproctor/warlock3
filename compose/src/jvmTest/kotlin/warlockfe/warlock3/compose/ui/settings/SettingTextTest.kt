@@ -71,4 +71,22 @@ class SettingTextTest {
             type("5000")
             assertEquals(listOf("5000"), saved)
         }
+
+    @Test
+    fun anEditWhoseSaveWasCanceledIsSavedWhenTypedAgain() =
+        runTest {
+            var blocked = true
+            sync(
+                accepts = String::isNotBlank,
+                save = {
+                    if (blocked) awaitCancellation()
+                    saved += it
+                },
+            )
+            type("7")
+            type("")
+            blocked = false
+            type("7")
+            assertEquals(listOf("7"), saved)
+        }
 }

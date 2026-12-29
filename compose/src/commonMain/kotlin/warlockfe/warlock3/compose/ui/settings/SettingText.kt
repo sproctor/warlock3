@@ -18,13 +18,16 @@ internal suspend fun syncSettingText(
     save: suspend (String) -> Unit,
     accepts: (String) -> Boolean = { true },
 ) {
-    var saved = load()
-    state.setTextAndPlaceCursorAtEnd(saved)
+    val loaded = load()
+    state.setTextAndPlaceCursorAtEnd(loaded)
+    // Null while a save is under way and after one was canceled, when either text may be the stored one.
+    var saved: String? = loaded
     snapshotFlow { state.text.toString() }
         .collectLatest { text ->
             if (accepts(text) && text != saved) {
-                saved = text
+                saved = null
                 save(text)
+                saved = text
             }
         }
 }
