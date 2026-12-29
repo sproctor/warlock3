@@ -19,6 +19,7 @@ import kotlinx.io.files.FileSystem
 import kotlinx.io.files.Path
 import kotlinx.io.readString
 import warlockfe.warlock3.core.prefs.SettingsProblem
+import warlockfe.warlock3.core.prefs.SettingsProblems
 import warlockfe.warlock3.core.prefs.SettingsUnreadableException
 import warlockfe.warlock3.core.prefs.describeForUser
 import warlockfe.warlock3.core.text.Background
@@ -45,6 +46,7 @@ const val GLOBAL_CHARACTER_ID = "global"
 class CharacterConfigStore(
     configDirectory: String,
     private val fileSystem: FileSystem,
+    private val settingsProblems: SettingsProblems = SettingsProblems(configDirectory),
 ) {
     private val rootDir = Path(configDirectory)
     private val charactersDir = Path(rootDir, "characters")
@@ -62,6 +64,11 @@ class CharacterConfigStore(
     // template when we re-encode on save so hand-written comments survive the rewrite. Only touched
     // during [load] and on the write path (under [writeMutex]).
     private val templates = mutableMapOf<String, MutableMap<Section, TomlTable>>()
+
+    // The sections whose last save failed, so that memory is ahead of the file. Until one is saved it
+    // is not read back from there, which would undo the user's change, and every [mutate] tries to
+    // save it again. Only touched during [load] and on the write path (under [writeMutex]).
+    private val unsaved = mutableMapOf<String, MutableSet<Section>>()
 
     /** Exposed for tests/diagnostics; observers should prefer [observe]. */
     val configs: StateFlow<Map<String, CharacterConfig>> = state
@@ -89,6 +96,7 @@ class CharacterConfigStore(
      */
     suspend fun load() {
         templates.clear()
+        unsaved.clear()
         val loaded = mutableMapOf<String, CharacterConfig>()
         for (dir in listCharacterDirs()) {
             val characterId = characterIdFromDir(dir)
@@ -113,7 +121,7 @@ class CharacterConfigStore(
                 ensureDir(charactersDir)
                 withFileLock(lockFileFor(key)) {
                     val dir = dirForCharacter(key)
-                    for (section in sections) persistSection(key, dir, section, normalized.getValue(key))
+                    for (section in sections) saveSection(key, dir, section, normalized.getValue(key))
                 }
             }
         }
@@ -140,6 +148,8 @@ class CharacterConfigStore(
         val dir = path.parent ?: return
         val characterId = characterIdFromDir(dir)
         writeMutex.withLock {
+            // Someone else wrote it since, so what they wrote is what counts.
+            unsaved[characterId]?.remove(section)
             val current = state.value[characterId] ?: CharacterConfig(character = characterId)
             if (fileSystem.metadataOrNull(path) == null) {
                 // Section file deleted out of band: clear that section.
@@ -167,13 +177,17 @@ class CharacterConfigStore(
         }
     }
 
+    /**
+     * Changes a character's config, and saves the sections that changed. Returns whether they were
+     * all saved. One that was not has been reported to the user, and is still changed in memory.
+     */
     suspend fun mutate(
         characterId: String,
         transform: (CharacterConfig) -> CharacterConfig,
-    ) {
+    ): Boolean {
         val dir = dirForCharacter(characterId)
+        var saved = true
         writeMutex.withLock {
-            ensureDir(charactersDir)
             withFileLock(lockFileFor(characterId)) {
                 // Read-modify-write against the current on-disk files so a concurrent write from another
                 // app instance isn't clobbered: re-read inside the lock, apply the transform to that,
@@ -186,12 +200,14 @@ class CharacterConfigStore(
                 val updated = transform(base).copy(character = characterId)
                 state.value = state.value + (characterId to updated)
                 for (section in Section.entries) {
-                    if (section.get(base) == section.get(updated)) continue
-                    if (section in onDisk.unreadable && !setAside(Path(dir, section.fileName))) continue
-                    persistSection(characterId, dir, section, updated)
+                    val changed = section.get(base) != section.get(updated)
+                    if (!changed && section !in unsaved[characterId].orEmpty()) continue
+                    val sectionSaved = saveSection(characterId, dir, section, updated, unreadable = section in onDisk.unreadable)
+                    if (changed && !sectionSaved) saved = false
                 }
             }
         }
+        return saved
     }
 
     /**
@@ -201,21 +217,28 @@ class CharacterConfigStore(
      * caller that tracks content hashes (e.g. settings sync) sees exactly what it wrote.
      *
      * Intended for writing a file pulled from an external source (settings sync) without racing a
-     * concurrent in-app save. [path] must be a known section file under `characters/`; returns false
-     * (writing nothing) for anything else, so the caller can fall back to its own write.
+     * concurrent in-app save. [path] must be a known section file under `characters/`; anything else
+     * is [SectionFileWrite.NOT_A_SECTION], so the caller can fall back to its own write. A write that
+     * fails has been reported to the user, and leaves both the old file and the in-memory config as
+     * they were.
      */
     suspend fun writeSectionFile(
         path: Path,
         content: String,
-    ): Boolean {
-        val section = Section.entries.firstOrNull { it.fileName == path.name } ?: return false
-        val dir = path.parent ?: return false
+    ): SectionFileWrite {
+        val section = Section.entries.firstOrNull { it.fileName == path.name } ?: return SectionFileWrite.NOT_A_SECTION
+        val dir = path.parent ?: return SectionFileWrite.NOT_A_SECTION
         val characterId = characterIdFromDir(dir)
+        var written = false
         writeMutex.withLock {
-            ensureDir(dir)
             withFileLock(lockFileFor(characterId)) {
+                written =
+                    settingsProblems.reportingSave(path, what = section.describe(characterId)) {
+                        ensureDir(dir)
+                        fileSystem.writeTextAtomically(path, content)
+                    }
+                if (!written) return@withFileLock
                 runCatching {
-                    fileSystem.writeTextAtomically(path, content)
                     // Update in-memory state + comment template from exactly the bytes we wrote.
                     val element = toml.parseToTomlTable(content)
                     val current = state.value[characterId] ?: CharacterConfig(character = characterId)
@@ -224,11 +247,11 @@ class CharacterConfigStore(
                     templates.getOrPut(characterId) { mutableMapOf() }[section] = element
                     state.value = state.value + (characterId to updated)
                 }.onFailure {
-                    Logger.e(it) { "Failed to write section file $path" }
+                    Logger.e(it) { "Failed to read back section file $path" }
                 }
             }
         }
-        return true
+        return if (written) SectionFileWrite.WRITTEN else SectionFileWrite.FAILED
     }
 
     // --- file layout ---
@@ -306,13 +329,15 @@ class CharacterConfigStore(
      * because that reads as a character with no highlights and the next save writes that emptiness
      * over them (see [SettingsUnreadableException]). At startup, when there is no [lastRead], it
      * stops the launch. Later there is no launch left to abort, so the section keeps the value it
-     * has in [lastRead] and is listed in [CharacterFiles.unreadable].
+     * has in [lastRead] and is listed in [CharacterFiles.unreadable]. An [unsaved] section keeps it
+     * too, whatever the file says.
      */
     private fun readCharacterDir(
         dir: Path,
         characterId: String,
         lastRead: CharacterConfig? = null,
     ): CharacterFiles {
+        val keep = if (lastRead == null) emptySet() else unsaved[characterId].orEmpty()
         var config = lastRead ?: CharacterConfig(character = characterId)
         val sectionTemplates = mutableMapOf<Section, TomlTable>()
         val unreadable = mutableSetOf<Section>()
@@ -339,7 +364,7 @@ class CharacterConfigStore(
         for (section in Section.entries) {
             val path = Path(dir, section.fileName)
             if (section.fileName !in present) {
-                config = section.clear(config)
+                if (section !in keep) config = section.clear(config)
                 continue
             }
             runCatching {
@@ -348,12 +373,12 @@ class CharacterConfigStore(
                 element to section.decodeInto(toml, element, config)
             }.onSuccess { (element, decoded) ->
                 sectionTemplates[section] = element
-                config = decoded
+                if (section !in keep) config = decoded
             }.onFailure {
                 if (lastRead == null) {
                     throw SettingsUnreadableException(
                         SettingsProblem.unreadable(
-                            what = "${section.fileName} for $characterId",
+                            what = section.describe(characterId),
                             reason = it.describeForUser(),
                             settingsLocation = dir.toString(),
                         ),
@@ -368,19 +393,38 @@ class CharacterConfigStore(
 
     /**
      * Moves a section file we could not read out of the way of the one about to be saved in its
-     * place, so what the user wrote in it is still there to be fixed. Returns false if it could not
-     * be moved, in which case it must not be written over.
+     * place, so what the user wrote in it is still there to be fixed. Throws if it could not be
+     * moved, in which case it must not be written over.
      */
-    private fun setAside(file: Path): Boolean =
-        runCatching {
-            val taken = fileSystem.entryNames(checkNotNull(file.parent), failOnUnreadable = true)
-            val name = "${file.name}.unreadable"
-            val free = if (name !in taken) name else generateSequence(2) { it + 1 }.map { "$name$it" }.first { it !in taken }
-            fileSystem.atomicMove(file, Path(checkNotNull(file.parent), free))
-            Logger.w { "Kept the unreadable $file as $free" }
-        }.onFailure {
-            Logger.e(it) { "Failed to set aside the unreadable $file; not saving over it" }
-        }.isSuccess
+    private fun setAside(file: Path) {
+        val taken = fileSystem.entryNames(checkNotNull(file.parent), failOnUnreadable = true)
+        val name = "${file.name}.unreadable"
+        val free = if (name !in taken) name else generateSequence(2) { it + 1 }.map { "$name$it" }.first { it !in taken }
+        fileSystem.atomicMove(file, Path(checkNotNull(file.parent), free))
+        Logger.w { "Kept the unreadable $file as $free" }
+    }
+
+    /**
+     * Saves one section of [config], first moving the file there out of the way if it is [unreadable].
+     * Returns whether it worked; if not, the user has been told.
+     */
+    private fun saveSection(
+        characterId: String,
+        dir: Path,
+        section: Section,
+        config: CharacterConfig,
+        unreadable: Boolean = false,
+    ): Boolean {
+        val file = Path(dir, section.fileName)
+        val saved =
+            settingsProblems.reportingSave(file, what = section.describe(characterId)) {
+                if (unreadable) setAside(file)
+                persistSection(characterId, dir, section, config)
+            }
+        val unsavedSections = unsaved.getOrPut(characterId) { mutableSetOf() }
+        if (saved) unsavedSections -= section else unsavedSections += section
+        return saved
+    }
 
     private fun persistSection(
         characterId: String,
@@ -391,25 +435,19 @@ class CharacterConfigStore(
         val target = Path(dir, section.fileName)
         if (isSectionEmpty(section, config)) {
             // Nothing to store: drop the file (and its template) rather than leave an empty one behind.
-            runCatching {
-                if (fileSystem.metadataOrNull(target) != null) fileSystem.delete(target)
-            }.onFailure { Logger.e(it) { "Failed to delete config file $target" } }
+            if (fileSystem.metadataOrNull(target) != null) fileSystem.delete(target)
             templates[characterId]?.remove(section)
             return
         }
-        runCatching {
-            ensureDir(dir)
-            // Re-encode against the previously parsed document when we have one so existing comments are
-            // carried over (matched to list entries by their `id` so a comment follows an entry across
-            // reorders). Brand-new files have no template and just encode fresh.
-            val template = templates[characterId]?.get(section)
-            val text = section.encode(toml, config, template)
-            fileSystem.writeTextAtomically(target, text)
-            // Refresh the template from what we just wrote so the next save builds on current comments.
-            templates.getOrPut(characterId) { mutableMapOf() }[section] = toml.parseToTomlTable(text)
-        }.onFailure {
-            Logger.e(it) { "Failed to write config file $target" }
-        }
+        ensureDir(dir)
+        // Re-encode against the previously parsed document when we have one so existing comments are
+        // carried over (matched to list entries by their `id` so a comment follows an entry across
+        // reorders). Brand-new files have no template and just encode fresh.
+        val template = templates[characterId]?.get(section)
+        val text = section.encode(toml, config, template)
+        fileSystem.writeTextAtomically(target, text)
+        // Refresh the template from what we just wrote so the next save builds on current comments.
+        templates.getOrPut(characterId) { mutableMapOf() }[section] = toml.parseToTomlTable(text)
     }
 
     private fun isSectionEmpty(
@@ -423,6 +461,17 @@ class CharacterConfigStore(
             is CharacterSettingsConfig -> value == CharacterSettingsConfig()
             else -> true
         }
+}
+
+/** What became of a [CharacterConfigStore.writeSectionFile]. */
+enum class SectionFileWrite {
+    WRITTEN,
+
+    /** It is the store's file, but it could not be written. The old one, if any, is still there. */
+    FAILED,
+
+    /** Not one of the store's files, so nothing was tried. */
+    NOT_A_SECTION,
 }
 
 /** What [CharacterConfigStore] found in a character's directory. */
@@ -579,6 +628,9 @@ private enum class Section(
         },
     ),
 }
+
+/** A character's section file in the words the user reads. */
+private fun Section.describe(characterId: String): String = "$fileName for $characterId"
 
 // Sections whose entries carry an `id` that may be generated on load.
 private val ID_SECTIONS =

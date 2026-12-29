@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -42,6 +43,10 @@ class WarlockApplication : Application() {
      */
     override fun onCreate() {
         super.onCreate()
+
+        // As on desktop. Kermit logs everything unless told otherwise, and in a release that would
+        // put what the player types and is sent into the system log.
+        Logger.setMinSeverity(if (BuildConfig.DEBUG) Severity.Debug else Severity.Info)
 
         // Before anything else, so a crash during startup still gets reported -- but only if the
         // user has already said they want that; on a first launch nothing is sent until they answer

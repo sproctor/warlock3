@@ -1,3 +1,6 @@
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -15,9 +18,11 @@ import warlockfe.warlock3.wrayth.network.SgeClientImpl
 import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
+import java.util.Collections
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -108,6 +113,54 @@ class SgeClientTests {
             assertEquals("abcdef", credentials.key)
             client.close()
         }
+
+    @Test
+    fun aLoginIsLoggedWithoutTheAccountOrTheKey() {
+        val logged = Collections.synchronizedList(mutableListOf<String>())
+        val writer =
+            object : LogWriter() {
+                override fun log(
+                    severity: Severity,
+                    message: String,
+                    tag: String,
+                    throwable: Throwable?,
+                ) {
+                    logged += message
+                }
+            }
+        // Kermit's logger is process-wide state, so put it back as it was.
+        val previousWriters = Logger.mutableConfig.logWriterList
+        val previousSeverity = Logger.mutableConfig.minSeverity
+        Logger.setLogWriters(writer)
+        Logger.setMinSeverity(Severity.Verbose)
+        try {
+            runBlocking {
+                serve(
+                    mapOf(
+                        'K' to listOf(hash),
+                        'A' to listOf("A\tBOB\tKEY\tabcdef\tRobert"),
+                        'G' to listOf("G\tGemStone IV\tNORMAL"),
+                        'C' to listOf("C\t1\t1\t0\t0\tW_1\tTholan"),
+                        'L' to listOf("L\tOK\tGAMEHOST=game.example\tGAMEPORT=10024\tKEY=abcdef"),
+                    ),
+                )
+                val client = SgeClientImpl(Dispatchers.IO)
+                assertIs<AutoConnectResult.Success>(client.autoConnect(settings, connection))
+                client.close()
+            }
+        } finally {
+            Logger.mutableConfig.logWriterList = previousWriters
+            Logger.mutableConfig.minSeverity = previousSeverity
+        }
+
+        assertContains(logged, "SGE receive: A KEY")
+        assertContains(logged, "SGE receive: L OK")
+        assertContains(logged, "SGE send: login")
+        val scrambledPassword = "secret".map { (('x'.code xor (it.code - 32)) + 32).toChar() }.joinToString("")
+        for (secret in listOf("bob", "robert", "abcdef", scrambledPassword)) {
+            assertTrue(logged.none { it.contains(secret, ignoreCase = true) }, "logged $secret: $logged")
+        }
+    }
 
     @Test
     fun closingReleasesTheSelector() =

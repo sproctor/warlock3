@@ -86,6 +86,10 @@ class SettingsUnreadableException(
  * only summon the next one. Once the user has seen it, nothing more is said until a save succeeds
  * again, which is also what makes a problem that comes back get reported again.
  *
+ * Only a save to somewhere that had been failing counts as that. The database and each settings file
+ * can fail on their own, and one file that cannot be written, while everything else saves, would
+ * otherwise be reported again after every dismissal.
+ *
  * What that silence must not do is outlive the trouble it was for. A report can sit on screen while
  * saving recovers, and the user may dismiss it minutes later, long after the episode it described
  * ended; silencing then would swallow the next real failure. [recovered] records a save that worked
@@ -103,10 +107,16 @@ class SettingsProblems(
     private val silenced = MutableStateFlow(false)
     private val recovered = MutableStateFlow(false)
 
+    /** The places the last save to which failed; see [recordSaveFailure]. */
+    private val failing = MutableStateFlow<Set<String>>(emptySet())
+
+    /** A save of [what] to [destination] (the database, or the path of a settings file) failed. */
     fun recordSaveFailure(
         what: String,
         reason: String,
+        destination: String,
     ) {
+        failing.update { it + destination }
         if (silenced.value) return
         // Keep the first failure of an episode rather than the newest: it is the one whose timing
         // the user can place. Reading `silenced` above and updating here is not one atomic step, but
@@ -120,8 +130,13 @@ class SettingsProblems(
         }
     }
 
-    /** A save worked, so whatever went wrong is over and the next failure is worth reporting again. */
-    fun recordSuccess() {
+    /**
+     * A save to [destination] worked. If the last one there did not, whatever went wrong is over and
+     * the next failure is worth reporting again.
+     */
+    fun recordSuccess(destination: String) {
+        if (destination !in failing.value) return
+        failing.update { it - destination }
         if (silenced.value) silenced.value = false
         // Noted, rather than clearing the report off the screen: the user asked to see it and has
         // not said they are done with it. It only decides what dismissing it means.

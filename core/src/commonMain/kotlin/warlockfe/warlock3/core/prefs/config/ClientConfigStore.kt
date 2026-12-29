@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.io.files.FileSystem
 import kotlinx.io.files.Path
+import warlockfe.warlock3.core.prefs.SettingsProblems
 import kotlin.uuid.Uuid
 
 /**
@@ -18,6 +19,7 @@ import kotlin.uuid.Uuid
 class ClientConfigStore(
     configDirectory: String,
     fileSystem: FileSystem,
+    settingsProblems: SettingsProblems = SettingsProblems(configDirectory),
 ) {
     private val rootDir = Path(configDirectory)
 
@@ -34,6 +36,7 @@ class ClientConfigStore(
             serializer = ClientConfig.serializer(),
             toml = toml,
             default = ClientConfig(),
+            settingsProblems = settingsProblems,
         )
 
     private val connectionsStore =
@@ -44,19 +47,23 @@ class ClientConfigStore(
             toml = toml,
             default = ConnectionRegistryConfig(),
             normalize = { it.withGeneratedIds() },
+            settingsProblems = settingsProblems,
         )
 
     fun observeClient(): Flow<ClientConfig> = clientStore.observe()
 
     fun currentClient(): ClientConfig = clientStore.current()
 
-    suspend fun mutateClient(transform: (ClientConfig) -> ClientConfig) = clientStore.mutate(transform)
+    /** Returns whether the change was saved. One that was not has been reported to the user. */
+    suspend fun mutateClient(transform: (ClientConfig) -> ClientConfig): Boolean = clientStore.mutate(transform)
 
     fun observeConnections(): Flow<ConnectionRegistryConfig> = connectionsStore.observe()
 
     fun currentConnections(): ConnectionRegistryConfig = connectionsStore.current()
 
-    suspend fun mutateConnections(transform: (ConnectionRegistryConfig) -> ConnectionRegistryConfig) = connectionsStore.mutate(transform)
+    /** Returns whether the change was saved. One that was not has been reported to the user. */
+    suspend fun mutateConnections(transform: (ConnectionRegistryConfig) -> ConnectionRegistryConfig): Boolean =
+        connectionsStore.mutate(transform)
 
     suspend fun load() {
         clientStore.load()

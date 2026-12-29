@@ -7,12 +7,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.io.files.FileSystem
 import kotlinx.io.files.Path
 import kotlinx.io.readByteArray
 import kotlinx.io.writeString
 import kotlinx.serialization.Serializable
+import warlockfe.warlock3.core.prefs.config.SectionFileWrite
+import warlockfe.warlock3.core.util.isListable
 import warlockfe.warlock3.core.util.runCatchingCancellable
 import warlockfe.warlock3.core.util.sha256Hex
 
@@ -40,10 +43,10 @@ class WarlockSettingsSync(
     // Supplies the current device token (null when the user hasn't connected MUD Mobile).
     private val tokenProvider: suspend () -> String?,
     // Writes a pulled file through CharacterConfigStore so it takes the per-character file lock
-    // (serializing with in-app edits) and updates the live in-memory config. Returns false when the
-    // store doesn't own the path, in which case we fall back to a plain direct write. Defaults to
-    // always-fallback (used in tests, where there is no store).
-    private val writeThroughStore: suspend (Path, String) -> Boolean = { _, _ -> false },
+    // (serializing with in-app edits) and updates the live in-memory config. When the store doesn't
+    // own the path we fall back to a plain direct write. Defaults to always-fallback (used in tests,
+    // where there is no store).
+    private val writeThroughStore: suspend (Path, String) -> SectionFileWrite = { _, _ -> SectionFileWrite.NOT_A_SECTION },
 ) {
     private val logger = Logger.withTag("WarlockSettingsSync")
     private val toml =
@@ -106,14 +109,21 @@ class WarlockSettingsSync(
                         }
                     }
 
+                    // If it can't be done here, the old base makes it a conflict again next sync.
                     ConflictResolution.TAKE_REMOTE -> {
                         if (conflict.remoteContent != null && conflict.remoteHash != null) {
-                            writeLocal(path, conflict.remoteContent)
-                            base[path] = conflict.remoteHash
+                            if (writeLocal(path, conflict.remoteContent)) {
+                                base[path] = conflict.remoteHash
+                            } else {
+                                _state.value = _state.value.copy(message = summaryMessage(unsaved = 1))
+                            }
                         } else {
                             // Remote side deleted the file: delete it locally too.
-                            deleteLocal(path)
-                            base.remove(path)
+                            if (deleteLocal(path)) {
+                                base.remove(path)
+                            } else {
+                                _state.value = _state.value.copy(message = summaryMessage(undeleted = 1))
+                            }
                         }
                     }
                 }
@@ -138,7 +148,8 @@ class WarlockSettingsSync(
 
     private suspend fun reconcile(token: String) {
         val base = readBaseHashes().toMutableMap()
-        val local = listLocalFiles() // path -> raw bytes
+        val localFiles = listLocalFiles()
+        val local = localFiles.contents // path -> raw bytes
         val localHashes = local.mapValues { sha256Hex(it.value) }
 
         val remoteList =
@@ -164,9 +175,19 @@ class WarlockSettingsSync(
         var pushed = 0
         var pulled = 0
         var deleted = 0
+        var unsaved = 0
+        var undeleted = 0
+        var unread = 0
 
         val allPaths = (base.keys + localHashes.keys + remoteHashes.keys).sorted()
         for (path in allPaths) {
+            // Not a local delete, though it looks like one: we can't tell what is here, so leave both
+            // sides alone until we can.
+            if (localFiles.isUnreadable(path)) {
+                unread++
+                continue
+            }
+
             val localHash = localHashes[path]
             val remoteHash = remoteHashes[path]
             val baseHash = base[path]
@@ -214,15 +235,26 @@ class WarlockSettingsSync(
                 remoteChanged && !localChanged -> {
                     // Only remote moved: pull it (or delete locally if it's gone remotely).
                     if (remoteHash == null) {
-                        deleteLocal(path)
-                        base.remove(path)
-                        deleted++
+                        // Forgetting a file that is still here would make the next sync take it for a
+                        // new one and push it back.
+                        if (deleteLocal(path)) {
+                            base.remove(path)
+                            deleted++
+                        } else {
+                            undeleted++
+                        }
                     } else {
                         when (val result = api.readWarlockFile(token, path)) {
                             is ReadWarlockFileResult.Success -> {
-                                writeLocal(path, result.content)
-                                base[path] = result.hash
-                                pulled++
+                                // The base is what the file here holds. Recording a version that never
+                                // reached the disk would make the next sync take the old copy, or the
+                                // lack of one, for a local edit and push it over the remote.
+                                if (writeLocal(path, result.content)) {
+                                    base[path] = result.hash
+                                    pulled++
+                                } else {
+                                    unsaved++
+                                }
                             }
 
                             ReadWarlockFileResult.NotFound -> {
@@ -261,7 +293,7 @@ class WarlockSettingsSync(
             _state.value.copy(
                 status = SyncStatus.Idle,
                 conflicts = conflicts,
-                message = summaryMessage(pushed, pulled, deleted, conflicts.size),
+                message = summaryMessage(pushed, pulled, deleted, conflicts.size, unsaved, undeleted, unread),
             )
     }
 
@@ -305,43 +337,74 @@ class WarlockSettingsSync(
     }
 
     private fun summaryMessage(
-        pushed: Int,
-        pulled: Int,
-        deleted: Int,
-        conflicts: Int,
+        pushed: Int = 0,
+        pulled: Int = 0,
+        deleted: Int = 0,
+        conflicts: Int = 0,
+        unsaved: Int = 0,
+        undeleted: Int = 0,
+        unread: Int = 0,
     ): String {
-        if (pushed == 0 && pulled == 0 && deleted == 0 && conflicts == 0) return "Settings up to date."
         val parts = mutableListOf<String>()
         if (pushed > 0) parts += "$pushed uploaded"
         if (pulled > 0) parts += "$pulled downloaded"
         if (deleted > 0) parts += "$deleted removed"
         if (conflicts > 0) parts += "$conflicts need review"
-        return parts.joinToString(", ")
+        if (unsaved > 0) parts += "$unsaved couldn't be saved here"
+        if (undeleted > 0) parts += "$undeleted couldn't be removed here"
+        if (unread > 0) parts += "$unread couldn't be read here"
+        return if (parts.isEmpty()) "Settings up to date." else parts.joinToString(", ")
     }
 
     // --- local file IO --------------------------------------------------------------------------
 
-    // Walk characters/ and return each *.toml file keyed by its forward-slash relative path from the
-    // config root (e.g. "characters/gs4/tholan/highlights.toml").
-    private fun listLocalFiles(): Map<String, ByteArray> {
-        val result = mutableMapOf<String, ByteArray>()
-        if (fileSystem.metadataOrNull(charactersDir)?.isDirectory != true) return result
+    /** What is under characters/, by forward-slash path from the config root. */
+    private class LocalFiles(
+        /** The bytes of each *.toml file, e.g. "characters/gs4/tholan/highlights.toml". */
+        val contents: Map<String, ByteArray>,
+        /** The files and directories that are there, but not what is in them. */
+        private val unreadable: Set<String>,
+    ) {
+        /** Whether [path] is missing from [contents] only because we could not look. */
+        fun isUnreadable(path: String): Boolean = unreadable.any { path == it || path.startsWith("$it/") }
+    }
+
+    private fun listLocalFiles(): LocalFiles {
+        val contents = mutableMapOf<String, ByteArray>()
+        val unreadable = mutableSetOf<String>()
+
+        fun <T> readOrNote(
+            path: Path,
+            read: () -> T,
+        ): T? =
+            runCatching(read)
+                .onFailure {
+                    logger.w(it) { "couldn't read $path" }
+                    unreadable += relativePath(path)
+                }.getOrNull()
 
         fun walk(dir: Path) {
-            for (entry in fileSystem.list(dir)) {
-                val meta = fileSystem.metadataOrNull(entry) ?: continue
+            val entries =
+                readOrNote(dir) {
+                    if (!isListable(dir)) throw IOException("Can't list $dir")
+                    fileSystem.list(dir)
+                } ?: return
+            for (entry in entries) {
+                // Listed but not found is what the entries of a directory we may not search look like.
+                val meta =
+                    readOrNote(entry) {
+                        fileSystem.metadataOrNull(entry) ?: throw IOException("Can't look at $entry")
+                    } ?: continue
                 if (meta.isDirectory) {
                     walk(entry)
                 } else if (entry.name.endsWith(".toml")) {
-                    runCatching {
-                        val bytes = fileSystem.source(entry).buffered().use { it.readByteArray() }
-                        result[relativePath(entry)] = bytes
-                    }.onFailure { logger.w(it) { "couldn't read $entry" } }
+                    readOrNote(entry) { fileSystem.source(entry).buffered().use { it.readByteArray() } }
+                        ?.let { contents[relativePath(entry)] = it }
                 }
             }
         }
-        walk(charactersDir)
-        return result
+        if (fileSystem.metadataOrNull(charactersDir) != null) walk(charactersDir)
+        return LocalFiles(contents, unreadable)
     }
 
     private fun relativePath(path: Path): String {
@@ -359,14 +422,39 @@ class WarlockSettingsSync(
         return path
     }
 
+    /** Returns whether [content] reached the disk. A failure is one file's trouble, so it is not thrown. */
     private suspend fun writeLocal(
         relativePath: String,
         content: String,
-    ) {
+    ): Boolean {
         val target = resolveLocal(relativePath)
-        // Prefer writing through CharacterConfigStore so the write takes the per-character file lock
-        // (blocking concurrent in-app edits) and refreshes the in-memory config.
-        if (writeThroughStore(target, content)) return
+        return runCatchingCancellable {
+            // Prefer writing through CharacterConfigStore so the write takes the per-character file lock
+            // (blocking concurrent in-app edits) and refreshes the in-memory config.
+            when (writeThroughStore(target, content)) {
+                SectionFileWrite.WRITTEN -> {
+                    true
+                }
+
+                SectionFileWrite.FAILED -> {
+                    false
+                }
+
+                SectionFileWrite.NOT_A_SECTION -> {
+                    writeDirectly(target, content)
+                    true
+                }
+            }
+        }.getOrElse {
+            logger.e(it) { "couldn't write $target" }
+            false
+        }
+    }
+
+    private fun writeDirectly(
+        target: Path,
+        content: String,
+    ) {
         val parent = target.parent
         if (parent != null && fileSystem.metadataOrNull(parent) == null) {
             fileSystem.createDirectories(parent)
@@ -376,11 +464,12 @@ class WarlockSettingsSync(
         fileSystem.atomicMove(tmp, target)
     }
 
-    private fun deleteLocal(relativePath: String) {
+    /** Returns whether the file is gone. */
+    private fun deleteLocal(relativePath: String): Boolean {
         val target = resolveLocal(relativePath)
-        runCatching {
+        return runCatching {
             if (fileSystem.metadataOrNull(target) != null) fileSystem.delete(target)
-        }.onFailure { logger.w(it) { "couldn't delete $target" } }
+        }.onFailure { logger.w(it) { "couldn't delete $target" } }.isSuccess
     }
 
     // --- base-hash state file -------------------------------------------------------------------

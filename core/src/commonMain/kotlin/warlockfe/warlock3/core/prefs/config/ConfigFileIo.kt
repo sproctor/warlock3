@@ -1,5 +1,6 @@
 package warlockfe.warlock3.core.prefs.config
 
+import co.touchlab.kermit.Logger
 import dev.eav.tomlkt.Toml
 import dev.eav.tomlkt.TomlElement
 import dev.eav.tomlkt.encodeToString
@@ -11,6 +12,9 @@ import kotlinx.io.files.Path
 import kotlinx.io.readString
 import kotlinx.io.writeString
 import kotlinx.serialization.KSerializer
+import warlockfe.warlock3.core.prefs.SettingsProblems
+import warlockfe.warlock3.core.prefs.describeForUser
+import warlockfe.warlock3.core.prefs.persistToDatabase
 
 // Low-level file persistence shared by the config stores (CharacterConfigStore and TomlFileStore),
 // which both write TOML via a temp file + atomic move and carry a parsed template forward so
@@ -25,6 +29,25 @@ internal fun FileSystem.writeTextAtomically(
     sink(tmp).buffered().use { it.writeString(text) }
     atomicMove(tmp, path)
 }
+
+/**
+ * Runs [save], which writes the settings file [path], and tells the user through this if it fails.
+ * Returns whether it worked.
+ *
+ * Like the database writes (see [persistToDatabase]), these are launched and not awaited, so there
+ * is nobody to throw to. [what] names what was being saved in the words the user reads.
+ */
+internal fun SettingsProblems.reportingSave(
+    path: Path,
+    what: String,
+    save: () -> Unit,
+): Boolean =
+    runCatching(save)
+        .onSuccess { recordSuccess(path.toString()) }
+        .onFailure {
+            Logger.e(it) { "Failed to save config file $path" }
+            recordSaveFailure(what = what, reason = it.describeForUser(), destination = path.toString())
+        }.isSuccess
 
 /** Create [path]'s parent directory if it does not already exist. */
 internal fun FileSystem.ensureParentDir(path: Path) {

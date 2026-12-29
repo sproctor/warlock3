@@ -1,5 +1,6 @@
 package warlockfe.warlock3.core.prefs.config
 
+import kotlinx.io.IOException
 import kotlinx.io.files.FileSystem
 import kotlinx.io.files.Path
 import warlockfe.warlock3.core.prefs.dao.AliasDao
@@ -36,6 +37,10 @@ import warlockfe.warlock3.core.text.FontConfig
  * The user can have changed settings by then. Everything is read before anything is written, so that
  * a failure to read leaves the files alone however often it is retried, and what is already in the
  * files wins over the row it came from.
+ *
+ * A file that cannot be written fails the migration only once everything else has been written, and
+ * [pendingFile] then lists what was. The next launch leaves that alone: writing it again would bring
+ * back whatever the user had since deleted.
  */
 class ConfigMigration(
     private val store: CharacterConfigStore,
@@ -63,20 +68,48 @@ class ConfigMigration(
     /** Throws whatever stopped the migration, having arranged for the next call to try again. */
     suspend fun migrateIfNeeded() {
         if (fileSystem.metadataOrNull(clientConfigFile) != null && fileSystem.metadataOrNull(pendingFile) == null) return
-        fileSystem.ensureParentDir(pendingFile)
-        fileSystem.sink(pendingFile).close()
+        if (fileSystem.metadataOrNull(pendingFile) == null) {
+            fileSystem.ensureParentDir(pendingFile)
+            fileSystem.sink(pendingFile).close()
+        }
+        val done =
+            fileSystem
+                .readTextOrNullIfAbsent(pendingFile)
+                .orEmpty()
+                .lines()
+                .toMutableSet()
 
         val characters = characterDao.getAll()
         val configs = (listOf(GLOBAL_CHARACTER_ID) + characters.map { it.id }).distinct().map { readCharacter(it) }
         val clientSettings = clientSettingDao.getAll().associate { it.key to it.value }
         val connections = connectionDao.getAllWithSettings().map { it.toConnectionConfig() }
 
-        configs.forEach { writeCharacter(it) }
-        writeClientSettings(clientSettings)
-        writeConnectionsAndCharacters(
-            connections = connections,
-            characters = characters.map { CharacterEntry(id = it.id, gameCode = it.gameCode, name = it.name) },
-        )
+        val failed = mutableListOf<String>()
+
+        // Writes one part, unless an earlier launch already did.
+        suspend fun part(
+            name: String,
+            write: suspend () -> Boolean,
+        ) {
+            if (name in done) return
+            if (write()) done += name else failed += name
+        }
+        for (config in configs) {
+            for ((section, merge) in mergesOf(config)) {
+                part("${config.character} $section") { store.mutate(config.character, merge) }
+            }
+        }
+        part("client") { writeClientSettings(clientSettings) }
+        part("connections") {
+            writeConnectionsAndCharacters(
+                connections = connections,
+                characters = characters.map { CharacterEntry(id = it.id, gameCode = it.gameCode, name = it.name) },
+            )
+        }
+        if (failed.isNotEmpty()) {
+            fileSystem.writeTextAtomically(pendingFile, done.joinToString("\n"))
+            throw IOException("Could not write the migrated settings: ${failed.joinToString()}")
+        }
         fileSystem.delete(pendingFile)
     }
 
@@ -141,36 +174,42 @@ class ConfigMigration(
         )
     }
 
-    private suspend fun writeCharacter(legacy: CharacterConfig) {
-        if (legacy == CharacterConfig(character = legacy.character)) return
-        store.mutate(legacy.character) { current ->
-            current.copy(
-                highlights = current.highlights.plusMissing(legacy.highlights) { it.id },
-                names = current.names.plusMissing(legacy.names) { it.id },
-                variables = legacy.variables + current.variables,
-                aliases = current.aliases.plusMissing(legacy.aliases) { it.id },
-                alterations = current.alterations.plusMissing(legacy.alterations) { it.id },
-                // The other way around: the defaults are seeded whether or not the migration worked,
-                // and must not take a key the user had bound to something else.
-                macros = current.macros + legacy.macros,
-                presets = legacy.presets + current.presets,
-                progressBars = legacy.progressBars + current.progressBars,
-                windows = legacy.windows + current.windows,
-                settings =
-                    current.settings.copy(
-                        typeahead = current.settings.typeahead ?: legacy.settings.typeahead,
-                        scriptCommandPrefix = current.settings.scriptCommandPrefix ?: legacy.settings.scriptCommandPrefix,
-                    ),
-            )
-        }
+    /**
+     * How to add each section of [legacy] to the config already in the files. One by one, since each
+     * has its own file, and can fail to be written while the others are.
+     */
+    private fun mergesOf(legacy: CharacterConfig): Map<String, (CharacterConfig) -> CharacterConfig> {
+        if (legacy == CharacterConfig(character = legacy.character)) return emptyMap()
+        return mapOf(
+            "highlights" to { it.copy(highlights = it.highlights.plusMissing(legacy.highlights) { entry -> entry.id }) },
+            "names" to { it.copy(names = it.names.plusMissing(legacy.names) { entry -> entry.id }) },
+            "variables" to { it.copy(variables = legacy.variables + it.variables) },
+            "aliases" to { it.copy(aliases = it.aliases.plusMissing(legacy.aliases) { entry -> entry.id }) },
+            "alterations" to { it.copy(alterations = it.alterations.plusMissing(legacy.alterations) { entry -> entry.id }) },
+            // The other way around: the defaults are seeded whether or not the migration worked,
+            // and must not take a key the user had bound to something else.
+            "macros" to { it.copy(macros = it.macros + legacy.macros) },
+            "presets" to { it.copy(presets = legacy.presets + it.presets) },
+            "progressBars" to { it.copy(progressBars = legacy.progressBars + it.progressBars) },
+            "windows" to { it.copy(windows = legacy.windows + it.windows) },
+            "settings" to {
+                it.copy(
+                    settings =
+                        it.settings.copy(
+                            typeahead = it.settings.typeahead ?: legacy.settings.typeahead,
+                            scriptCommandPrefix = it.settings.scriptCommandPrefix ?: legacy.settings.scriptCommandPrefix,
+                        ),
+                )
+            },
+        )
     }
 
-    private suspend fun writeClientSettings(legacy: Map<String, String?>) {
+    private suspend fun writeClientSettings(legacy: Map<String, String?>): Boolean {
         val defaults = ClientConfig()
 
         // Always write (even when there's nothing to migrate) so client.toml exists afterward and
         // acts as the "already migrated" guard on the next launch.
-        clientConfigStore.mutateClient { current ->
+        return clientConfigStore.mutateClient { current ->
             // These have no "unset" to tell a choice from the default by, only a different value.
             fun flag(
                 key: String,
@@ -194,9 +233,9 @@ class ConfigMigration(
     private suspend fun writeConnectionsAndCharacters(
         connections: List<ConnectionConfig>,
         characters: List<CharacterEntry>,
-    ) {
-        if (connections.isEmpty() && characters.isEmpty()) return
-        clientConfigStore.mutateConnections { current ->
+    ): Boolean {
+        if (connections.isEmpty() && characters.isEmpty()) return true
+        return clientConfigStore.mutateConnections { current ->
             current.copy(
                 characters = current.characters.plusMissing(characters) { it.id },
                 connections = current.connections.plusMissing(connections) { it.id },

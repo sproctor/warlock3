@@ -5,7 +5,6 @@ import io.ktor.network.selector.SelectorManager
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.ClosedWriteChannelException
-import io.ktor.utils.io.core.toByteArray
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.readFully
 import io.ktor.utils.io.writeByteArray
@@ -135,7 +134,7 @@ class SgeClientImpl(
     }
 
     private suspend fun handleData(line: String) {
-        logger.d { "SGE receive: $line" }
+        logger.d { "SGE receive: ${line.forLog()}" }
 
         when (val response = parseServerResponse(line)) {
             is SgeResponse.SgeErrorResponse -> {
@@ -181,7 +180,7 @@ class SgeClientImpl(
 
             SgeResponse.SgeUnrecognizedResponse -> {
                 // Don't leave the login flow waiting on data we can't interpret; report it.
-                logger.w { "Unrecognized SGE response, treating as error: $line" }
+                logger.w { "Unrecognized SGE response, treating as error: ${line.forLog()}" }
                 _eventFlow.emit(SgeEvent.SgeErrorEvent(SgeError.UNKNOWN_ERROR))
             }
         }
@@ -208,14 +207,6 @@ class SgeClientImpl(
         }
 
     private fun parseLoginResponse(line: String): SgeResponse {
-        logger.d { "A line ($line)" }
-        logger.d {
-            val bytes =
-                line
-                    .toByteArray()
-                    .map { it.toInt().toString(radix = 16).padStart(2, '0') }
-            "as bytes: $bytes"
-        }
         val tokens = line.split('\t')
         return when {
             tokens.size < 3 -> SgeResponse.SgeErrorResponse(SgeError.UNKNOWN_ERROR)
@@ -305,9 +296,10 @@ class SgeClientImpl(
         }
     }
 
-    private suspend fun send(bytes: ByteArray) {
+    private suspend fun sendLogin(bytes: ByteArray) {
         withContext(ioDispatcher) {
-            logger.d { "SGE send: ${bytes.decodeToString()}" }
+            // Not what is in it: the account and its password, which is only lightly scrambled.
+            logger.d { "SGE send: login" }
             sendChannel.writeByteArray(bytes)
         }
     }
@@ -326,7 +318,7 @@ class SgeClientImpl(
         }
         val encryptedPassword = encryptPassword(password.encodeWindows1252())
         val output = "A\t$username\t".encodeWindows1252() + encryptedPassword + '\n'.code.toByte()
-        send(output)
+        sendLogin(output)
     }
 
     private fun encryptPassword(password: ByteArray): ByteArray {
@@ -449,3 +441,16 @@ sealed class SgeResponse {
         val error: SgeError,
     ) : SgeResponse()
 }
+
+/**
+ * This server response as it may be logged. The replies to a login and to picking a character say
+ * how it went, but leave out what else they hold: the account, and the key that starts the game.
+ * One we don't recognize could be the rest of either, so only its length is given.
+ */
+private fun String.forLog(): String =
+    when (substringBefore('\t')) {
+        "A" -> "A ${split('\t').getOrNull(2)}"
+        "L" -> "L ${split('\t').getOrNull(1)}"
+        "M", "G", "C", "?" -> this
+        else -> "$length unrecognized characters"
+    }
