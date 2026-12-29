@@ -9,21 +9,11 @@ internal actual val platformKeyMap: Map<String, Key> =
     )
 
 /**
- * The keypad's keys with Num Lock off, where Windows and X11 disagree on the code. Compose's
- * Key.NumPadDirection* constants are what Windows sends; X11 sends VK_KP_*, which no constant covers.
- * Compose has no constant for the 5 key at all. macOS has no Num Lock, so none of these arrive there.
+ * The keypad's 5 key with Num Lock off, which Compose has no constant for and where Windows and X11
+ * disagree on the code. The other keypad keys match Compose's constants on both: Nucleus translates
+ * X11's VK_KP_* arrows to Key.NumPadDirection*. macOS has no Num Lock, so this key never arrives there.
  */
 internal fun desktopKeyMap(windows: Boolean): Map<String, Key> =
-    if (windows) {
-        mapOf("NUMPAD_BEGIN" to numPadKey(KeyEvent.VK_CLEAR))
-    } else {
-        mapOf(
-            "NUMPAD_BEGIN" to numPadKey(KeyEvent.VK_BEGIN),
-            "NUMPAD_UP" to numPadKey(KeyEvent.VK_KP_UP),
-            "NUMPAD_DOWN" to numPadKey(KeyEvent.VK_KP_DOWN),
-            "NUMPAD_LEFT" to numPadKey(KeyEvent.VK_KP_LEFT),
-            "NUMPAD_RIGHT" to numPadKey(KeyEvent.VK_KP_RIGHT),
-        )
-    }
+    mapOf("NUMPAD_BEGIN" to numPadKey(if (windows) KeyEvent.VK_CLEAR else KeyEvent.VK_BEGIN))
 
 private fun numPadKey(code: Int): Key = Key(code, KeyEvent.KEY_LOCATION_NUMPAD)

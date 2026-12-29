@@ -16,13 +16,9 @@ class DesktopKeyMapTest {
     }
 
     @Test
-    fun x11SendsKeypadArrowCodes() {
-        val keys = desktopKeyMap(windows = false)
-        assertEquals(numPadKey(KeyEvent.VK_KP_UP), keys["NUMPAD_UP"])
-        assertEquals(numPadKey(KeyEvent.VK_KP_DOWN), keys["NUMPAD_DOWN"])
-        assertEquals(numPadKey(KeyEvent.VK_KP_LEFT), keys["NUMPAD_LEFT"])
-        assertEquals(numPadKey(KeyEvent.VK_KP_RIGHT), keys["NUMPAD_RIGHT"])
-        assertEquals(numPadKey(KeyEvent.VK_BEGIN), keys["NUMPAD_BEGIN"])
+    fun linuxLeavesTheArrowsToComposesConstants() {
+        // Nucleus reports X11's VK_KP_* arrows as Key.NumPadDirection*, so an override would never match.
+        assertEquals(mapOf("NUMPAD_BEGIN" to numPadKey(KeyEvent.VK_BEGIN)), desktopKeyMap(windows = false))
     }
 
     // The macro editor shows only the label, so a keypad key must not read like the dedicated one.
