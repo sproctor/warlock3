@@ -178,7 +178,7 @@ class WslScriptParseTest {
 
     @Test
     fun aLabelIsAnythingUpToAColon() {
-        for (label in listOf("a-b", "l'ab", "%foo", "x%foo%", "100%", "%{foo}", "(a)", "if", "else")) {
+        for (label in listOf("a-b", "l'ab", "%foo", "x%foo%", "100%", "%{foo}", "if", "else")) {
             val alone = parse("label", "$label:").single()
             assertEquals(listOf(label), alone.labels)
             assertEquals("", alone.statement.commandText())
@@ -189,8 +189,8 @@ class WslScriptParseTest {
     }
 
     @Test
-    fun aColonAfterTheFirstWordDoesNotMakeALabel() {
-        for (line in listOf("put say hello:", "put a:b", "if(\"a:b\" = \"a:b\") then put x")) {
+    fun aColonAfterASpaceOrParenthesisDoesNotMakeALabel() {
+        for (line in listOf("put say hello:", "put a:b", "(a): put x", "a(b): put x", "if(\"a:b\" = \"a:b\") then put x")) {
             assertEquals(emptyList(), parse("nolabel", line).single().labels, line)
         }
     }

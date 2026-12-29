@@ -164,6 +164,22 @@ class WslScriptTest {
         }
 
     @Test
+    fun aColonInAnElseifDoesNotMakeALabel() =
+        runTest {
+            val script =
+                """
+                if("a:%n" = "a:1") then echo a
+                elseif("a:%n" = "a:2") then echo b
+                elseif("a:%n" = "a:3") {
+                    echo c
+                }elseif("a:%n" = "a:4") {
+                    echo d
+                }
+                """
+            assertEquals(listOf("a", "b", "c", "d"), backgroundScope.echoesFor(script))
+        }
+
+    @Test
     fun anElseGoesWithTheIfItFollows() =
         runTest {
             val inner =
