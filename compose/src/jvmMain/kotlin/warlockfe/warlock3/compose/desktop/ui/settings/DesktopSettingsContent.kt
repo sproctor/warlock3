@@ -8,6 +8,7 @@ import warlockfe.warlock3.compose.crash.CrashReporting
 import warlockfe.warlock3.compose.ui.settings.ActionsView
 import warlockfe.warlock3.compose.ui.settings.AliasView
 import warlockfe.warlock3.compose.ui.settings.AlterationsView
+import warlockfe.warlock3.compose.ui.settings.GeneralSettingsView
 import warlockfe.warlock3.compose.ui.settings.HighlightsView
 import warlockfe.warlock3.compose.ui.settings.IgnoresView
 import warlockfe.warlock3.compose.ui.settings.MacrosView
@@ -59,7 +60,7 @@ private fun SettingsPageContent(
     ProvideSettingsViewModelStore(page, currentCharacter) {
         when (page) {
             SettingsPage.General -> {
-                DesktopGeneralSettingsView(
+                GeneralSettingsView(
                     viewModel = viewModel { settingsViewModelFactory.general(currentCharacter) },
                     characters = characters,
                 )

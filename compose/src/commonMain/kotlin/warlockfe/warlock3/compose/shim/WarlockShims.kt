@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -88,6 +89,19 @@ expect fun WarlockCheckboxRow(
     modifier: Modifier = Modifier,
 )
 
+/**
+ * A setting that is on or off and takes effect at once, with its label; clicking either toggles it.
+ * A switch on mobile, where a [WarlockCheckboxRow] is for a choice that is submitted with a form. A
+ * checkbox on desktop.
+ */
+@Composable
+expect fun WarlockSwitchRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    text: String,
+    modifier: Modifier = Modifier,
+)
+
 /** One option of a group, with its label; clicking either picks it. */
 @Composable
 expect fun WarlockRadioRow(
@@ -130,7 +144,7 @@ expect fun WarlockTextField(
 /**
  * A [WarlockTextField] for a form, with [label] naming it whether or not it is empty. [error] says
  * what is wrong with its text, or is null when nothing is. [hint] is a remark on text that is fine,
- * shown when there is no error.
+ * shown when there is no error. [keyboardType] picks the soft keyboard it opens.
  */
 @Composable
 expect fun WarlockLabeledTextField(
@@ -139,6 +153,7 @@ expect fun WarlockLabeledTextField(
     modifier: Modifier = Modifier,
     error: String? = null,
     hint: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Unspecified,
 )
 
 /**

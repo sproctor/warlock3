@@ -16,8 +16,8 @@ import warlockfe.warlock3.compose.shim.WarlockText
 @Composable
 actual fun SettingsListItem(
     headline: String,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
     modifier: Modifier,
     supporting: String?,
     leading: (@Composable () -> Unit)?,
@@ -27,8 +27,8 @@ actual fun SettingsListItem(
         leading = leading,
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                WarlockOutlinedButton(onClick = onEdit, text = "Edit")
-                WarlockOutlinedButton(onClick = onDelete, text = "Delete")
+                onEdit?.let { WarlockOutlinedButton(onClick = it, text = "Edit") }
+                onDelete?.let { WarlockOutlinedButton(onClick = it, text = "Delete") }
             }
         },
     ) {

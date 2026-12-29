@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import warlockfe.warlock3.compose.components.DropdownSelect
 import warlockfe.warlock3.compose.components.RadioRow
 import warlockfe.warlock3.compose.components.ScrollableColumn
+import warlockfe.warlock3.compose.components.SwitchRow
 
 actual val warlockContentColor: Color
     @Composable get() = LocalContentColor.current
@@ -143,6 +145,16 @@ actual fun WarlockCheckboxRow(
 }
 
 @Composable
+actual fun WarlockSwitchRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    text: String,
+    modifier: Modifier,
+) {
+    SwitchRow(checked = checked, onCheckedChange = onCheckedChange, text = text, modifier = modifier)
+}
+
+@Composable
 actual fun WarlockRadioRow(
     selected: Boolean,
     onClick: () -> Unit,
@@ -206,6 +218,7 @@ actual fun WarlockLabeledTextField(
     modifier: Modifier,
     error: String?,
     hint: String?,
+    keyboardType: KeyboardType,
 ) {
     TextField(
         state = state,
@@ -213,6 +226,7 @@ actual fun WarlockLabeledTextField(
         label = { Text(label) },
         isError = error != null,
         supportingText = (error ?: hint)?.let { @Composable { Text(it) } },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         lineLimits = TextFieldLineLimits.SingleLine,
     )
 }
