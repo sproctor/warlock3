@@ -319,6 +319,47 @@ class ConfigMigrationTest {
             assertTrue(store.current(tholan.id).variables.isEmpty())
         }
 
+    /** What the migration could not write, the stores save with the next change that they can. */
+    @Test
+    fun whatIsSavedAfterTheMigrationGaveUpIsNotMigratedAgain() =
+        runBlocking {
+            val (store, clientStore) = stores()
+            val variablesFile = Path(Path(Path(Path(dir, "characters"), "gs4"), "tholan"), "variables.toml")
+            val clientFile = Path(dir, "client.toml")
+            breakWrites(variablesFile)
+            breakWrites(clientFile)
+
+            fun migration() =
+                buildMigration(
+                    store = store,
+                    clientStore = clientStore,
+                    characters = listOf(tholan),
+                    variables = mapOf(variable(tholan, "100")),
+                    clientSettings = listOf(ClientSettingEntity("markLinks", "false")),
+                )
+            assertFailsWith<IOException> { migration().migrateIfNeeded() }
+            mendWrites(variablesFile)
+            mendWrites(clientFile)
+
+            // Saved with these, and only then removed or put back to the default.
+            store.mutate(tholan.id) { it.copy(settings = it.settings.copy(typeahead = 3)) }
+            clientStore.mutateClient { it.copy(theme = "DARK") }
+            store.load()
+            clientStore.load()
+            assertEquals("100", store.current(tholan.id).variables["health"])
+            assertEquals(false, clientStore.currentClient().markLinks)
+            store.mutate(tholan.id) { it.copy(variables = emptyMap()) }
+            clientStore.mutateClient { it.copy(markLinks = true) }
+
+            store.load()
+            clientStore.load()
+            migration().migrateIfNeeded()
+
+            assertTrue(store.current(tholan.id).variables.isEmpty())
+            assertEquals(true, clientStore.currentClient().markLinks)
+            assertEquals(null, fs.metadataOrNull(Path(dir, ".migration-pending")))
+        }
+
     @Test
     fun aCancelledMigrationIsCancelled_andRetried() =
         runBlocking {

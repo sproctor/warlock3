@@ -81,20 +81,18 @@ class SettingsUnreadableException(
  * who gets told. Unlike an unreadable database this is not fatal: the settings on disk are intact
  * and the app is still usable, it just cannot record anything new.
  *
- * Silence after a dismissal is the point of [silenced]. A disk that has stopped taking writes fails
- * *every* save -- every resize, every window toggle -- so without it, dismissing the report would
- * only summon the next one. Once the user has seen it, nothing more is said until a save succeeds
- * again, which is also what makes a problem that comes back get reported again.
+ * A disk that has stopped taking writes fails *every* save -- every resize, every window toggle -- so
+ * dismissing a report must not only summon the next one. Until something is saved again, nothing more
+ * is said: see [nothingSaved].
  *
- * Only a save to somewhere that had been failing counts as that. The database and each settings file
- * can fail on their own, and one file that cannot be written, while everything else saves, would
- * otherwise be reported again after every dismissal.
+ * But the database and each settings file can also fail on their own. Once something else has been
+ * saved, only the one the user was told about stays quiet, until it is saved too: see [silenced]. A
+ * failure anywhere else is news to them.
  *
  * What that silence must not do is outlive the trouble it was for. A report can sit on screen while
  * saving recovers, and the user may dismiss it minutes later, long after the episode it described
- * ended; silencing then would swallow the next real failure. [recovered] records a save that worked
- * while the report was still up, and dismissing a report that has already been overtaken that way
- * silences nothing.
+ * ended; silencing then would swallow the next real failure. So what was saved while the report was up
+ * counts as well.
  */
 class SettingsProblems(
     private val settingsLocation: String,
@@ -104,11 +102,17 @@ class SettingsProblems(
     /** The problem the user has not dismissed yet; null when there is nothing to tell them. */
     val current: StateFlow<SettingsProblem?> = _current.asStateFlow()
 
-    private val silenced = MutableStateFlow(false)
-    private val recovered = MutableStateFlow(false)
+    /** Where the save in [current] was going, or null once a save there has worked. */
+    private val reported = MutableStateFlow<String?>(null)
 
-    /** The places the last save to which failed; see [recordSaveFailure]. */
-    private val failing = MutableStateFlow<Set<String>>(emptySet())
+    /** Whether anything at all was saved since the last report went up. */
+    private val savedSinceReport = MutableStateFlow(false)
+
+    /** The places the user has been told about, and that have not been saved to since. */
+    private val silenced = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Whether the user dismissed a report, and nothing was saved anywhere since it went up. */
+    private val nothingSaved = MutableStateFlow(false)
 
     /** A save of [what] to [destination] (the database, or the path of a settings file) failed. */
     fun recordSaveFailure(
@@ -116,37 +120,37 @@ class SettingsProblems(
         reason: String,
         destination: String,
     ) {
-        failing.update { it + destination }
-        if (silenced.value) return
-        // Keep the first failure of an episode rather than the newest: it is the one whose timing
-        // the user can place. Reading `silenced` above and updating here is not one atomic step, but
-        // the worst a race can do is show a report we would have held back.
-        _current.update { current ->
-            current ?: SettingsProblem.saveFailed(
+        if (nothingSaved.value || destination in silenced.value) return
+        val problem =
+            SettingsProblem.saveFailed(
                 what = what,
                 reason = reason,
                 settingsLocation = settingsLocation,
             )
+        // Keep the first failure of an episode rather than the newest: it is the one whose timing
+        // the user can place. Reading the silence above and updating here is not one atomic step, but
+        // the worst a race can do is show a report we would have held back.
+        if (_current.compareAndSet(null, problem)) {
+            reported.value = destination
+            savedSinceReport.value = false
         }
     }
 
-    /**
-     * A save to [destination] worked. If the last one there did not, whatever went wrong is over and
-     * the next failure is worth reporting again.
-     */
+    /** A save to [destination] worked, so the next failure there is worth reporting again. */
     fun recordSuccess(destination: String) {
-        if (destination !in failing.value) return
-        failing.update { it - destination }
-        if (silenced.value) silenced.value = false
+        nothingSaved.value = false
+        silenced.update { it - destination }
         // Noted, rather than clearing the report off the screen: the user asked to see it and has
         // not said they are done with it. It only decides what dismissing it means.
-        if (_current.value != null) recovered.value = true
+        savedSinceReport.value = true
+        reported.compareAndSet(destination, null)
     }
 
-    /** The user has read it. Stay quiet until saving works again -- unless it already has. */
+    /** The user has read it. Stay quiet about it until saving there works again -- unless it already has. */
     fun dismiss() {
-        silenced.value = !recovered.value
-        recovered.value = false
+        reported.value?.let { destination -> silenced.update { it + destination } }
+        reported.value = null
+        nothingSaved.value = !savedSinceReport.value
         _current.value = null
     }
 }

@@ -68,7 +68,7 @@ class CharacterConfigStore(
     // The sections whose last save failed, so that memory is ahead of the file. Until one is saved it
     // is not read back from there, which would undo the user's change, and every [mutate] tries to
     // save it again. Only touched during [load] and on the write path (under [writeMutex]).
-    private val unsaved = mutableMapOf<String, MutableSet<Section>>()
+    private val unsaved = mutableMapOf<String, MutableMap<Section, UnsavedSection>>()
 
     /** Exposed for tests/diagnostics; observers should prefer [observe]. */
     val configs: StateFlow<Map<String, CharacterConfig>> = state
@@ -143,16 +143,20 @@ class CharacterConfigStore(
     // Reload a single externally-changed section file. Reads under [writeMutex] so it can't race a
     // concurrent mutate, and skips when the content already matches memory (e.g. our own save echoing
     // back). Files that aren't a known section (client.toml, etc.) are ignored.
-    private suspend fun reloadFile(path: Path) {
+    internal suspend fun reloadFile(path: Path) {
         val section = Section.entries.firstOrNull { it.fileName == path.name } ?: return
         val dir = path.parent ?: return
         val characterId = characterIdFromDir(dir)
         writeMutex.withLock {
-            // Someone else wrote it since, so what they wrote is what counts.
-            unsaved[characterId]?.remove(section)
+            val unsavedSections = unsaved[characterId]
+            // A save of ours from before the one that failed can be noticed only now. That is no news,
+            // and reading it back would undo the change that is still to be saved.
+            val waiting = unsavedSections?.get(section)
+            if (waiting != null && textOrNull(path) == waiting.fileText) return@withLock
             val current = state.value[characterId] ?: CharacterConfig(character = characterId)
             if (fileSystem.metadataOrNull(path) == null) {
                 // Section file deleted out of band: clear that section.
+                unsavedSections?.remove(section)
                 val cleared = section.clear(current)
                 if (cleared != current) {
                     templates[characterId]?.remove(section)
@@ -168,6 +172,8 @@ class CharacterConfigStore(
                 }.onFailure {
                     Logger.e(it) { "Failed to reload config file $path; ignoring it" }
                 }.getOrNull() ?: return@withLock
+            // Someone else wrote it since, so what they wrote is what counts.
+            unsavedSections?.remove(section)
             val (element, decoded) = read
             val (updated, _) = decoded.clampFontWeights().foldLegacyDefaultPreset()
             if (updated != current) {
@@ -180,13 +186,17 @@ class CharacterConfigStore(
     /**
      * Changes a character's config, and saves the sections that changed. Returns whether they were
      * all saved. One that was not has been reported to the user, and is still changed in memory.
+     *
+     * [onSaved] is called once they are all saved: before this returns, or by the later [mutate] that
+     * saves the last of them. It never is if a file is changed by someone else before that.
      */
     suspend fun mutate(
         characterId: String,
+        onSaved: (() -> Unit)? = null,
         transform: (CharacterConfig) -> CharacterConfig,
     ): Boolean {
         val dir = dirForCharacter(characterId)
-        var saved = true
+        val failed = mutableSetOf<Section>()
         writeMutex.withLock {
             withFileLock(lockFileFor(characterId)) {
                 // Read-modify-write against the current on-disk files so a concurrent write from another
@@ -203,11 +213,21 @@ class CharacterConfigStore(
                     val changed = section.get(base) != section.get(updated)
                     if (!changed && section !in unsaved[characterId].orEmpty()) continue
                     val sectionSaved = saveSection(characterId, dir, section, updated, unreadable = section in onDisk.unreadable)
-                    if (changed && !sectionSaved) saved = false
+                    if (changed && !sectionSaved) failed += section
+                }
+                if (onSaved != null) {
+                    if (failed.isEmpty()) onSaved()
+                    val waiting = failed.toMutableSet()
+                    for (section in failed) {
+                        unsaved.getValue(characterId).getValue(section).whenSaved += {
+                            waiting -= section
+                            if (waiting.isEmpty()) onSaved()
+                        }
+                    }
                 }
             }
         }
-        return saved
+        return failed.isEmpty()
     }
 
     /**
@@ -337,7 +357,7 @@ class CharacterConfigStore(
         characterId: String,
         lastRead: CharacterConfig? = null,
     ): CharacterFiles {
-        val keep = if (lastRead == null) emptySet() else unsaved[characterId].orEmpty()
+        val keep = if (lastRead == null) emptySet() else unsaved[characterId].orEmpty().keys
         var config = lastRead ?: CharacterConfig(character = characterId)
         val sectionTemplates = mutableMapOf<Section, TomlTable>()
         val unreadable = mutableSetOf<Section>()
@@ -421,10 +441,17 @@ class CharacterConfigStore(
                 if (unreadable) setAside(file)
                 persistSection(characterId, dir, section, config)
             }
-        val unsavedSections = unsaved.getOrPut(characterId) { mutableSetOf() }
-        if (saved) unsavedSections -= section else unsavedSections += section
+        val unsavedSections = unsaved.getOrPut(characterId) { mutableMapOf() }
+        if (saved) {
+            unsavedSections.remove(section)?.whenSaved?.forEach { it() }
+        } else if (section !in unsavedSections) {
+            unsavedSections[section] = UnsavedSection(textOrNull(file))
+        }
         return saved
     }
+
+    /** What is in [file], or null if it isn't there or can't be read. */
+    private fun textOrNull(file: Path): String? = runCatching { fileSystem.source(file).buffered().use { it.readString() } }.getOrNull()
 
     private fun persistSection(
         characterId: String,
@@ -472,6 +499,14 @@ enum class SectionFileWrite {
 
     /** Not one of the store's files, so nothing was tried. */
     NOT_A_SECTION,
+}
+
+/** A section [CharacterConfigStore] has in memory that could not be saved. */
+private class UnsavedSection(
+    /** What was in its file when the first save failed: the last version we know of, or null if none. */
+    val fileText: String?,
+) {
+    val whenSaved = mutableListOf<() -> Unit>()
 }
 
 /** What [CharacterConfigStore] found in a character's directory. */

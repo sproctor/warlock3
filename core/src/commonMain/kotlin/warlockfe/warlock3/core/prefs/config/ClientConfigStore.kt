@@ -54,16 +54,24 @@ class ClientConfigStore(
 
     fun currentClient(): ClientConfig = clientStore.current()
 
-    /** Returns whether the change was saved. One that was not has been reported to the user. */
-    suspend fun mutateClient(transform: (ClientConfig) -> ClientConfig): Boolean = clientStore.mutate(transform)
+    /**
+     * Returns whether the change was saved. One that was not has been reported to the user, and
+     * [onSaved] is called if it is saved later. See [TomlFileStore.mutate].
+     */
+    suspend fun mutateClient(
+        onSaved: (() -> Unit)? = null,
+        transform: (ClientConfig) -> ClientConfig,
+    ): Boolean = clientStore.mutate(onSaved, transform)
 
     fun observeConnections(): Flow<ConnectionRegistryConfig> = connectionsStore.observe()
 
     fun currentConnections(): ConnectionRegistryConfig = connectionsStore.current()
 
-    /** Returns whether the change was saved. One that was not has been reported to the user. */
-    suspend fun mutateConnections(transform: (ConnectionRegistryConfig) -> ConnectionRegistryConfig): Boolean =
-        connectionsStore.mutate(transform)
+    /** Like [mutateClient], for the connections. */
+    suspend fun mutateConnections(
+        onSaved: (() -> Unit)? = null,
+        transform: (ConnectionRegistryConfig) -> ConnectionRegistryConfig,
+    ): Boolean = connectionsStore.mutate(onSaved, transform)
 
     suspend fun load() {
         clientStore.load()
