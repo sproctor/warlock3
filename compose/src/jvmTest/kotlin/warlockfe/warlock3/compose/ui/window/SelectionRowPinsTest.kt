@@ -154,12 +154,10 @@ class SelectionRowPinsTest {
     /**
      * The stand-in scrollbar consumes its presses the way the real one consumes its drags. Such a
      * press is not a fresh selection: it must leave a live selection and the pins guarding it
-     * alone. And when nothing is anchored anywhere, the pins it took itself go at its release -
-     * without that, a scrollbar press in an unfocused window would pin a viewport of rows with no
-     * release path at all.
+     * alone, and take no pins of its own.
      */
     @Test
-    fun aConsumedPressLeavesTheSelectionAloneAndItsOwnPinsGoAtRelease() =
+    fun aConsumedPressLeavesTheSelectionAndItsPinsAlone() =
         scene { s ->
             // A selection, then a scrollbar drag: selection and pins both stay.
             s.pointer(PointerEventType.Press, Offset(10f, 5f))
@@ -173,14 +171,42 @@ class SelectionRowPinsTest {
             assertEquals(texts, s.selectedTexts(), "a scrollbar drag should not disturb the selection")
             assertTrue(s.pinned.isNotEmpty(), "or the pins guarding it")
 
-            // Nothing anchored: the press pins while it is down, the release lets go.
+            // Nothing anchored: there is nothing to guard.
             s.call { s.otherFocus.requestFocus() }
             s.render()
             assertTrue(s.pinned.isEmpty())
             s.pointer(PointerEventType.Press, Offset(290f, 60f))
-            assertTrue(s.pinned.isNotEmpty(), "a press guards whatever it might touch while it is down")
+            assertTrue(s.pinned.isEmpty(), "a press on the scrollbar anchors nothing")
             s.pointer(PointerEventType.Release, Offset(290f, 60f), buttons = PointerButtons())
-            assertTrue(s.pinned.isEmpty(), "nothing anchored, so the release lets the rows go")
+            assertEquals(emptyList(), s.failures)
+        }
+
+    /**
+     * Browsing the scrollback by dragging the scrollbar presses it on page after page. Were each page's
+     * rows pinned, the trim would reach the oldest of them and clear a selection made further down. A
+     * drag, because Compose clears the selection itself after a click anywhere in the container.
+     */
+    @Test
+    fun aTrimOfRowsTheScrollbarVisitedLeavesTheSelection() =
+        scene { s ->
+            s.scrollBy(2000f)
+            s.pointer(PointerEventType.Press, Offset(10f, 60f))
+            s.pointer(PointerEventType.Move, Offset(10f, 100f))
+            s.pointer(PointerEventType.Release, Offset(10f, 100f), buttons = PointerButtons())
+            val texts = s.selectedTexts()
+            assertTrue(texts.isNotEmpty())
+
+            s.scrollBy(-2000f)
+            assertTrue(0L in s.composed)
+            s.pointer(PointerEventType.Press, Offset(290f, 60f))
+            s.pointer(PointerEventType.Move, Offset(290f, 120f))
+            s.scrollBy(1000f)
+            s.pointer(PointerEventType.Release, Offset(290f, 120f), buttons = PointerButtons())
+            assertFalse(0L in s.composed, "a press on the scrollbar should not hold the rows in view")
+
+            s.lines.value = s.lines.value.drop(20)
+            s.render()
+            assertEquals(texts, s.selectedTexts(), "the trim took nothing the selection is anchored in")
             assertEquals(emptyList(), s.failures)
         }
 
