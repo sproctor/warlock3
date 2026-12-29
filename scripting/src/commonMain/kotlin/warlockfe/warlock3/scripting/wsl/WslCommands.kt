@@ -133,12 +133,12 @@ val wslCommands =
                     },
                 ),
             )
-            // Whether there are any arguments left
-            put("if_0", ifNCommand(1))
-            putAll(
-                (1..9).map { "if_$it" to ifNCommand(it) },
-            )
+            putAll(argumentConditions.mapValues { (_, argument) -> ifNCommand(argument) })
         }
+
+/** The commands that run another if there is an argument, by its number. For if_0, that is any at all. */
+internal val argumentConditions: Map<String, Int>
+    get() = (0..9).associate { "if_$it" to maxOf(it, 1) }
 
 private fun parseRegex(text: String): Regex? {
     val regex = Regex("/(.*)/(i)?")

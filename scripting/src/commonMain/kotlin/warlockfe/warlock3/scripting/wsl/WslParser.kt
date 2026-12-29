@@ -7,69 +7,135 @@ private val labelRegex = Regex("""(?!if\()([^\s:]+):""", RegexOption.IGNORE_CASE
 /** Parses a script into one [WslLine] per line of [script], so a line's index is its line number less one. */
 internal fun parseWsl(script: String): List<WslLine> {
     val lines = mutableListOf<WslLine>()
-    // Where the `if` is that an `else` would belong to: the last line that wasn't blank or a comment.
-    var ifIndex: Int? = null
-    script.removePrefix("\uFEFF").lineSequence().forEachIndexed { index, text ->
-        val parser = WslLineParser(text, index + 1)
-        val elseCommand = parser.elseCommand()
-        val line = parser.line()
-        if (elseCommand != null) {
-            val target = ifIndex ?: parser.fail("\"else\" without an \"if\" before it")
-            val conditional = lines[target].statement as WslStatement.ConditionalStatement
-            lines[target] = lines[target].copy(statement = conditional.copy(elseCommand = elseCommand))
-            ifIndex = null
-        } else if (line.statement is WslStatement.ConditionalStatement) {
-            ifIndex = index
-        } else if (line.labels.isNotEmpty() || line.statement != emptyCommand) {
-            ifIndex = null
+    val ifs = mutableListOf<IfBuilder>()
+    val openBlocks = mutableListOf<IfBuilder>()
+    // The `if` that an `elseif` or `else` would belong to: one that the last line, other than blanks and comments, ended.
+    var ended: IfBuilder? = null
+
+    fun add(
+        target: IfBuilder,
+        branch: WslStatement.If.Branch,
+    ) {
+        target.branches += branch
+        if (branch.command == null) {
+            openBlocks += target
+            ended = null
+        } else {
+            target.end = branch.line + 1
+            ended = target
         }
-        lines += line
+    }
+
+    /** The `if` that an `elseif` or `else` goes on with, given the one whose block its line closed, if any. */
+    fun continued(closed: IfBuilder?): IfBuilder? = (closed ?: ended)?.takeIf { it.branches.last().condition != null }
+
+    script.removePrefix("\uFEFF").lineSequence().forEachIndexed { index, text ->
+        val parser = WslLineParser(text, index)
+        val labels = parser.labels()
+        var statement: WslStatement = emptyCommand
+        if (labels.isNotEmpty()) ended = null
+        if (!parser.atEnd()) {
+            val closed =
+                if (parser.accept("}")) {
+                    openBlocks.removeLastOrNull() ?: parser.fail("\"}\" without a \"{\" before it")
+                } else {
+                    null
+                }
+            closed?.closingLines?.add(index)
+            when {
+                parser.accept("elseif") -> {
+                    val target = continued(closed) ?: parser.fail("\"elseif\" without an \"if\" before it")
+                    add(target, parser.ifBranch())
+                }
+
+                parser.accept("else") -> {
+                    val target = continued(closed) ?: parser.fail("\"else\" without an \"if\" before it")
+                    add(target, parser.elseBranch())
+                }
+
+                closed != null -> {
+                    if (!parser.atEnd()) parser.fail("expected \"elseif\", \"else\" or nothing after \"}\"")
+                    closed.end = index + 1
+                    ended = closed
+                }
+
+                parser.accept("if") -> {
+                    add(IfBuilder(index).also { ifs += it }, parser.ifBranch())
+                }
+
+                else -> {
+                    statement = parser.command()
+                    ended = null
+                }
+            }
+        }
+        lines += WslLine(index + 1, labels, statement)
+    }
+    openBlocks.lastOrNull()?.let { syntaxError(it.branches.last().line, "\"{\" without a \"}\" after it") }
+    for (builder in ifs) {
+        lines[builder.line] = lines[builder.line].copy(statement = WslStatement.If(builder.branches, builder.end))
+        for (line in builder.closingLines) {
+            lines[line] = lines[line].copy(statement = WslStatement.Jump(builder.end))
+        }
     }
     return lines
 }
 
 private val emptyCommand = WslStatement.WslCommand(emptyList())
 
+/** An `if` whose end hasn't been reached. Lines are indexes, as in [WslStatement.If]. */
+private class IfBuilder(
+    val line: Int,
+) {
+    val branches = mutableListOf<WslStatement.If.Branch>()
+    val closingLines = mutableListOf<Int>()
+    var end = line + 1
+}
+
+private fun syntaxError(
+    lineIndex: Int,
+    message: String,
+): Nothing = throw WslParseException("Syntax error: line ${lineIndex + 1}: $message")
+
 private class WslLineParser(
     private val line: String,
-    private val lineNumber: Int,
+    private val lineIndex: Int,
 ) {
     private var pos = 0
 
-    fun line(): WslLine {
+    fun labels(): List<String> {
         val labels = mutableListOf<String>()
-        while (!atComment()) {
+        while (!atEnd()) {
             val label = labelRegex.matchAt(line, pos) ?: break
             labels += label.groupValues[1]
             pos = label.range.last + 1
         }
-        return WslLine(lineNumber, labels, statement())
+        return labels
     }
 
-    /** The command of an `else` line, leaving nothing for [line], or null when this isn't one. */
-    fun elseCommand(): WslStatement.WslCommand? {
-        skipBlanks()
-        val labelled = labelRegex.matchAt(line, pos) != null
-        return if (!labelled && accept("else")) command() else null
+    /** What follows an `if` or `elseif`. */
+    fun ifBranch(): WslStatement.If.Branch {
+        val condition = expression()
+        if (accept("{")) return block(condition)
+        if (!accept("then")) fail("expected \"then\" or \"{\"")
+        // Without braces, it wouldn't be clear which of the two an `else` belongs to.
+        if (isNext("if")) fail("an \"if\" can't follow \"then\", put it in \"{ }\"")
+        if (isNext("{")) fail("\"{\" can't follow \"then\", use it in place of \"then\"")
+        // The command is the rest of the line, even if there is an "else" in it.
+        return WslStatement.If.Branch(lineIndex, condition, command())
     }
 
-    private fun statement(): WslStatement =
-        when {
-            atComment() -> {
-                emptyCommand
-            }
+    /** What follows an `else`. */
+    fun elseBranch(): WslStatement.If.Branch {
+        if (accept("{")) return block(condition = null)
+        if (isNext("if")) fail("\"else if\" has to be written \"elseif\"")
+        return WslStatement.If.Branch(lineIndex, condition = null, command())
+    }
 
-            accept("if") -> {
-                val condition = expression()
-                expect("then")
-                // The command is the rest of the line, even if there is an "else" in it.
-                WslStatement.ConditionalStatement(condition, command(), elseCommand = null)
-            }
-
-            else -> {
-                command()
-            }
-        }
+    private fun block(condition: WslExpression?): WslStatement.If.Branch {
+        if (!atEnd()) fail("expected nothing after \"{\"")
+        return WslStatement.If.Branch(lineIndex, condition, command = null)
+    }
 
     fun command(): WslStatement.WslCommand {
         skipBlanks()
@@ -208,24 +274,24 @@ private class WslLineParser(
         }
     }
 
-    private fun atComment(): Boolean {
+    /** Whether only a comment, if anything, is left. */
+    fun atEnd(): Boolean {
         skipBlanks()
-        return line.startsWith('#', pos) || line.startsWith(';', pos)
+        return pos == line.length || line[pos] == '#' || line[pos] == ';'
     }
 
-    private fun String.startsWith(
-        char: Char,
-        index: Int,
-    ): Boolean = getOrNull(index) == char
-
-    /** Moves past [token] if it is next, blanks aside. A word has to be the whole of the next word. */
-    private fun accept(token: String): Boolean {
+    /** Whether [token] is next, blanks aside. A word has to be the whole of the next word. */
+    private fun isNext(token: String): Boolean {
         skipBlanks()
         val end = pos + token.length
-        val found =
-            line.startsWith(token, pos, ignoreCase = true) &&
-                !(isNameChar(token.last()) && end < line.length && isNameChar(line[end]))
-        if (found) pos = end
+        return line.startsWith(token, pos, ignoreCase = true) &&
+            !(isNameChar(token.last()) && end < line.length && isNameChar(line[end]))
+    }
+
+    /** Moves past [token] if it is next. */
+    fun accept(token: String): Boolean {
+        val found = isNext(token)
+        if (found) pos += token.length
         return found
     }
 
@@ -239,7 +305,7 @@ private class WslLineParser(
 
     fun fail(message: String): Nothing {
         val found = line.substring(pos).trim().ifEmpty { "the end of the line" }
-        throw WslParseException("Syntax error: line $lineNumber: $message at: $found")
+        syntaxError(lineIndex, "$message at: $found")
     }
 }
 

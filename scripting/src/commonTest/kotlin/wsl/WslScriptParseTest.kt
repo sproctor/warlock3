@@ -8,7 +8,6 @@ import warlockfe.warlock3.scripting.testTempPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -79,9 +78,14 @@ class WslScriptParseTest {
         val lines = parse("ifthen", "if 1 = 1 then echo yes")
         assertEquals(1, lines.size)
         val statement = lines[0].statement
-        assertTrue(statement is WslStatement.ConditionalStatement)
-        assertEquals("echo yes", (statement.ifCommand as WslStatement).commandText())
-        assertNull(statement.elseCommand)
+        assertTrue(statement is WslStatement.If)
+        assertEquals(
+            "echo yes",
+            statement.branches
+                .single()
+                .command
+                ?.commandText(),
+        )
     }
 
     @Test
@@ -91,10 +95,9 @@ class WslScriptParseTest {
         assertEquals(2, lines.size)
         assertEquals("", lines[1].statement.commandText())
         val statement = lines[0].statement
-        assertTrue(statement is WslStatement.ConditionalStatement)
-        assertEquals("echo yes", (statement.ifCommand as WslStatement).commandText())
-        assertNotNull(statement.elseCommand)
-        assertEquals("echo no", (statement.elseCommand as WslStatement).commandText())
+        assertTrue(statement is WslStatement.If)
+        assertEquals(listOf("echo yes", "echo no"), statement.branches.map { it.command?.commandText() })
+        assertNull(statement.branches.last().condition)
     }
 
     @Test
@@ -129,12 +132,18 @@ class WslScriptParseTest {
     @Test
     fun elseBelongsToTheIfAboveIt() {
         val lines = parse("elsegap", "if false then echo yes\n\n# comment\nelse echo no\necho after")
-        assertNotNull((lines[0].statement as WslStatement.ConditionalStatement).elseCommand)
+        assertEquals(2, (lines[0].statement as WslStatement.If).branches.size)
         assertEquals("echo after", lines[4].statement.commandText())
         for (script in listOf(
             "else echo no",
             "if false then echo a\necho b\nelse echo no",
             "if false then echo a\nelse echo b\nelse echo c",
+            "if false then echo a\nlabel:\nelse echo b",
+            "if false {\nelse echo b\n}",
+            "if false {\n} else {\n} else {\n}",
+            "elseif true then echo a",
+            "if false then echo a\nelse echo b\nelseif true then echo c",
+            "if false {\n} else {\n} elseif true {\n}",
         )) {
             assertFailsWith<WslParseException>(script) { parse("badelse", script) }
         }
@@ -144,12 +153,23 @@ class WslScriptParseTest {
     fun syntaxErrorsSayWhereTheyAre() {
         val errors =
             mapOf(
-                "echo ok\nif true echo yes" to "Syntax error: line 2: expected \"then\" at: echo yes",
+                "echo ok\nif true echo yes" to "Syntax error: line 2: expected \"then\" or \"{\" at: echo yes",
                 "if (1 = 1 then echo yes" to "Syntax error: line 1: expected \")\" at: then echo yes",
                 "if \"a then echo yes" to "Syntax error: line 1: expected \"\"\" at: the end of the line",
                 "if 1 = then echo yes" to "Syntax error: line 1: expected a value at: then echo yes",
                 "echo %{1 + 2" to "Syntax error: line 1: expected \"}\" at: the end of the line",
                 "echo %{1.2.3}" to "Syntax error: line 1: \"1.2.3\" is not a number at: }",
+                "if true then if true then put a" to
+                    "Syntax error: line 1: an \"if\" can't follow \"then\", put it in \"{ }\" at: if true then put a",
+                "if true then {\n}" to "Syntax error: line 1: \"{\" can't follow \"then\", use it in place of \"then\" at: {",
+                "if true then put a\nelse if true then put b" to
+                    "Syntax error: line 2: \"else if\" has to be written \"elseif\" at: if true then put b",
+                "if true {\n} else if true {\n}" to
+                    "Syntax error: line 2: \"else if\" has to be written \"elseif\" at: if true {",
+                "if true { put a }" to "Syntax error: line 1: expected nothing after \"{\" at: put a }",
+                "if true {\n} put a" to "Syntax error: line 2: expected \"elseif\", \"else\" or nothing after \"}\" at: put a",
+                "if true {\n}\n}" to "Syntax error: line 3: \"}\" without a \"{\" before it at: the end of the line",
+                "if true {\n} else {\nput a" to "Syntax error: line 2: \"{\" without a \"}\" after it",
             )
         for ((script, message) in errors) {
             assertEquals(message, assertFailsWith<WslParseException>(script) { parse("error", script) }.reason)
@@ -190,9 +210,14 @@ class WslScriptParseTest {
 
     @Test
     fun aCommandIsTheRestOfTheLineEvenWithElseInIt() {
-        val statement = parse("elseword", "if true then put a else put b").single().statement as WslStatement.ConditionalStatement
-        assertEquals("put a else put b", statement.ifCommand.commandText())
-        assertNull(statement.elseCommand)
+        val statement = parse("elseword", "if true then put a else put b").single().statement as WslStatement.If
+        assertEquals(
+            "put a else put b",
+            statement.branches
+                .single()
+                .command
+                ?.commandText(),
+        )
     }
 
     @Test

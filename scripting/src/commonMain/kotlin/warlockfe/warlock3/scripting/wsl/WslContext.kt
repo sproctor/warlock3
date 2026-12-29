@@ -205,6 +205,12 @@ class WslContext(
         return lines[currentLine]
     }
 
+    /** Makes the line at [index] the current one, so that the one after it is next. */
+    fun enterLine(index: Int) = currentFrame.enterLine(index)
+
+    /** Makes the line at [index] the next one. */
+    fun goto(index: Int) = currentFrame.goto(index)
+
     fun stop() {
         scriptInstance.stop()
     }
@@ -268,7 +274,7 @@ class WslContext(
         if (index != -1) {
             log(ScriptLoggingLevel.DEBUG, "goto \"$label\" line $index")
         } else {
-            index = findLabel("labelError")
+            index = findLabel(LABEL_ERROR)
             if (index != -1) {
                 log(ScriptLoggingLevel.DEBUG, "goto \"labelError\" line $index")
             }

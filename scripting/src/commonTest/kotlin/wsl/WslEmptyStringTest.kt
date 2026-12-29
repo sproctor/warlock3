@@ -30,7 +30,8 @@ class WslEmptyStringTest {
         }
     }
 
-    private fun conditionOf(lines: List<WslLine>): WslExpression = (lines.single().statement as WslStatement.ConditionalStatement).condition
+    private fun conditionOf(lines: List<WslLine>): WslExpression =
+        (lines.single().statement as WslStatement.If).branches.single().condition!!
 
     @Test
     fun anEmptyStringLiteralIsAnEmptyString() {
