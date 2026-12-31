@@ -9,25 +9,42 @@ internal fun parseWsl(script: String): List<WslLine> {
     val lines = mutableListOf<WslLine>()
     val ifs = mutableListOf<IfBuilder>()
     val openBlocks = mutableListOf<IfBuilder>()
-    // The `if` that an `elseif` or `else` would belong to: one that the last line, other than blanks and comments, ended.
+    // The `if` that the last line, other than blanks and comments, ended.
     var ended: IfBuilder? = null
 
-    fun add(
+    /** Adds the branch of [target] that has [condition], and whose block or command is next in [parser]. */
+    fun addBranch(
         target: IfBuilder,
-        branch: WslStatement.If.Branch,
+        condition: WslExpression?,
+        parser: WslLineParser,
     ) {
+        val branch = BranchBuilder(parser.lineIndex, condition)
         target.branches += branch
-        if (branch.command == null) {
-            openBlocks += target
-            ended = null
-        } else {
-            target.end = branch.line + 1
-            ended = target
+        when {
+            parser.accept("{") -> {
+                if (!parser.atEnd()) parser.fail("expected nothing after \"{\"")
+                openBlocks += target
+                ended = null
+            }
+
+            parser.accept("if") -> {
+                val inner = IfBuilder(parser.lineIndex, outer = target)
+                branch.inner = inner
+                addBranch(inner, parser.condition(), parser)
+            }
+
+            else -> {
+                // The command is the rest of the line, even if there is an "else" in it.
+                branch.command = parser.command()
+                target.outermost.end = parser.lineIndex + 1
+                ended = target
+            }
         }
     }
 
-    /** The `if` that an `elseif` or `else` goes on with, given the one whose block its line closed, if any. */
-    fun continued(closed: IfBuilder?): IfBuilder? = (closed ?: ended)?.takeIf { it.branches.last().condition != null }
+    /** The `if` that an `else` goes on with: the nearest one that has no `else` yet. */
+    fun continued(closed: IfBuilder?): IfBuilder? =
+        generateSequence(closed ?: ended) { it.outer }.firstOrNull { it.branches.last().condition != null }
 
     script.removePrefix("\uFEFF").lineSequence().forEachIndexed { index, text ->
         val parser = WslLineParser(text, index)
@@ -41,26 +58,21 @@ internal fun parseWsl(script: String): List<WslLine> {
                 } else {
                     null
                 }
-            closed?.closingLines?.add(index)
+            closed?.outermost?.closingLines?.add(index)
             when {
-                parser.accept("elseif") -> {
-                    val target = continued(closed) ?: parser.fail("\"elseif\" without an \"if\" before it")
-                    add(target, parser.ifBranch())
-                }
-
                 parser.accept("else") -> {
                     val target = continued(closed) ?: parser.fail("\"else\" without an \"if\" before it")
-                    add(target, parser.elseBranch())
+                    addBranch(target, if (parser.accept("if")) parser.condition() else null, parser)
                 }
 
                 closed != null -> {
-                    if (!parser.atEnd()) parser.fail("expected \"elseif\", \"else\" or nothing after \"}\"")
-                    closed.end = index + 1
+                    if (!parser.atEnd()) parser.fail("expected \"else\" or nothing after \"}\"")
+                    closed.outermost.end = index + 1
                     ended = closed
                 }
 
                 parser.accept("if") -> {
-                    add(IfBuilder(index).also { ifs += it }, parser.ifBranch())
+                    addBranch(IfBuilder(index, outer = null).also { ifs += it }, parser.condition(), parser)
                 }
 
                 else -> {
@@ -73,7 +85,7 @@ internal fun parseWsl(script: String): List<WslLine> {
     }
     openBlocks.lastOrNull()?.let { syntaxError(it.branches.last().line, "\"{\" without a \"}\" after it") }
     for (builder in ifs) {
-        lines[builder.line] = lines[builder.line].copy(statement = WslStatement.If(builder.branches, builder.end))
+        lines[builder.line] = lines[builder.line].copy(statement = builder.build(builder.end))
         for (line in builder.closingLines) {
             lines[line] = lines[line].copy(statement = WslStatement.Jump(builder.end))
         }
@@ -83,13 +95,32 @@ internal fun parseWsl(script: String): List<WslLine> {
 
 private val emptyCommand = WslStatement.WslCommand(emptyList())
 
-/** An `if` whose end hasn't been reached. Lines are indexes, as in [WslStatement.If]. */
+/** An `if` that isn't complete yet, inside [outer] if it follows the `then` of that one. Lines are indexes, as in [WslStatement.If]. */
 private class IfBuilder(
     val line: Int,
+    val outer: IfBuilder?,
 ) {
-    val branches = mutableListOf<WslStatement.If.Branch>()
+    val branches = mutableListOf<BranchBuilder>()
+
+    // Nothing can follow an inner `if` in its branch, so they all end where the outermost does, which keeps these for them.
+    val outermost: IfBuilder = outer?.outermost ?: this
     val closingLines = mutableListOf<Int>()
     var end = line + 1
+
+    fun build(end: Int): WslStatement.If =
+        WslStatement.If(
+            branches.map { WslStatement.If.Branch(it.line, it.condition, it.inner?.build(end) ?: it.command) },
+            end,
+        )
+}
+
+/** A branch with an [inner] `if`, a [command], or neither when it has a block. */
+private class BranchBuilder(
+    val line: Int,
+    val condition: WslExpression?,
+) {
+    var inner: IfBuilder? = null
+    var command: WslStatement.WslCommand? = null
 }
 
 private fun syntaxError(
@@ -99,7 +130,7 @@ private fun syntaxError(
 
 private class WslLineParser(
     private val line: String,
-    private val lineIndex: Int,
+    val lineIndex: Int,
 ) {
     private var pos = 0
 
@@ -113,28 +144,11 @@ private class WslLineParser(
         return labels
     }
 
-    /** What follows an `if` or `elseif`. */
-    fun ifBranch(): WslStatement.If.Branch {
+    /** The condition of an `if`, and the `then` after it, which a "{" can stand in for. */
+    fun condition(): WslExpression {
         val condition = expression()
-        if (accept("{")) return block(condition)
-        if (!accept("then")) fail("expected \"then\" or \"{\"")
-        // Without braces, it wouldn't be clear which of the two an `else` belongs to.
-        if (isNext("if")) fail("an \"if\" can't follow \"then\", put it in \"{ }\"")
-        if (isNext("{")) fail("\"{\" can't follow \"then\", use it in place of \"then\"")
-        // The command is the rest of the line, even if there is an "else" in it.
-        return WslStatement.If.Branch(lineIndex, condition, command())
-    }
-
-    /** What follows an `else`. */
-    fun elseBranch(): WslStatement.If.Branch {
-        if (accept("{")) return block(condition = null)
-        if (isNext("if")) fail("\"else if\" has to be written \"elseif\"")
-        return WslStatement.If.Branch(lineIndex, condition = null, command())
-    }
-
-    private fun block(condition: WslExpression?): WslStatement.If.Branch {
-        if (!atEnd()) fail("expected nothing after \"{\"")
-        return WslStatement.If.Branch(lineIndex, condition, command = null)
+        if (!accept("then") && !isNext("{")) fail("expected \"then\" or \"{\"")
+        return condition
     }
 
     fun command(): WslStatement.WslCommand {

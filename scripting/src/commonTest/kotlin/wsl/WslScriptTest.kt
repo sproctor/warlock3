@@ -141,12 +141,12 @@ class WslScriptTest {
                     echo a
 
                     echo b
-                } elseif (n = 2) {
+                } else if (n = 2) {
                     echo c
                 }
 
                 # another comment
-                elseif n = 3 then echo d
+                else if n = 3 then echo d
                 else {
                     echo e
                 }
@@ -156,23 +156,23 @@ class WslScriptTest {
             val lines =
                 """
                 if n = 1 then echo a
-                elseif n = 2 then echo b
-                elseif n = 3 then echo c
+                else if n = 2 then echo b
+                else if n = 3 then echo c
                 echo end
                 """
             assertEquals(listOf("a end", "b end", "c end", "end"), backgroundScope.echoesFor(lines))
         }
 
     @Test
-    fun aColonInAnElseifDoesNotMakeALabel() =
+    fun aColonInAnElseIfDoesNotMakeALabel() =
         runTest {
             val script =
                 """
                 if("a:%n" = "a:1") then echo a
-                elseif("a:%n" = "a:2") then echo b
-                elseif("a:%n" = "a:3") {
+                else if("a:%n" = "a:2") then echo b
+                else if("a:%n" = "a:3") {
                     echo c
-                }elseif("a:%n" = "a:4") {
+                }else if("a:%n" = "a:4") {
                     echo d
                 }
                 """
@@ -204,6 +204,73 @@ class WslScriptTest {
         }
 
     @Test
+    fun aBlockCanFollowThen() =
+        runTest {
+            val script =
+                """
+                if n = 1 then {
+                    echo a
+                } else if n = 2 then {
+                    echo b
+                } else {
+                    echo c
+                }
+                echo end
+                """
+            assertEquals(listOf("a end", "b end", "c end", "c end"), backgroundScope.echoesFor(script))
+        }
+
+    @Test
+    fun anIfCanFollowThen() =
+        runTest {
+            val commands =
+                """
+                if n > 1 then if n > 2 then if n > 3 then echo a
+                echo end
+                """
+            assertEquals(listOf("end", "end", "end", "a end"), backgroundScope.echoesFor(commands))
+            val oneElse =
+                """
+                if n > 1 then if n > 2 then echo a
+                else echo b
+                echo end
+                """
+            assertEquals(listOf("end", "b end", "a end", "a end"), backgroundScope.echoesFor(oneElse))
+            // The first else goes with the nearest if, and the second with the one before it.
+            val lines =
+                """
+                if n > 1 then if n > 3 then echo a
+                else if n > 2 then echo b
+                else echo c
+                else echo d
+                echo end
+                """
+            assertEquals(listOf("d end", "c end", "b end", "a end"), backgroundScope.echoesFor(lines))
+            val blocks =
+                """
+                if n > 1 then if n > 3 {
+                    echo a
+                } else if n > 2 then {
+                    echo b
+                } else {
+                    echo c
+                } else {
+                    echo d
+                }
+                echo end
+                """
+            assertEquals(listOf("d end", "c end", "b end", "a end"), backgroundScope.echoesFor(blocks))
+            val inBlock =
+                """
+                if n > 1 then {
+                    if n > 2 then if n > 3 then echo a
+                } else echo b
+                echo end
+                """
+            assertEquals(listOf("b end", "end", "end", "a end"), backgroundScope.echoesFor(inBlock))
+        }
+
+    @Test
     fun aScriptCanGoIntoAndOutOfABlock() =
         runTest {
             val script =
@@ -213,7 +280,7 @@ class WslScriptTest {
                     gosub sub
                     echo back
                     goto done
-                } elseif n = 3 {
+                } else if n = 3 {
                     inside: echo inside
                 } else {
                     echo else
@@ -275,9 +342,9 @@ class WslScriptTest {
     fun aScriptWithASyntaxErrorDoesNotStart() =
         runTest {
             for ((error, line) in listOf(
-                "if true then if true then put b" to 3,
-                "if true then put b\nelse if true then put c" to 4,
-                "elseif true then put b" to 3,
+                "if true then if true put b" to 3,
+                "if true then put b\nelse if true put c" to 4,
+                "else if true then put b" to 3,
                 "else put b" to 3,
                 "if true {\nput b" to 3,
                 "}" to 3,
@@ -294,8 +361,9 @@ class WslScriptTest {
         runTest {
             for (script in listOf(
                 "if false then echo a\nelse nonsense",
-                "if false {\n} elseif true then nonsense",
+                "if false {\n} else if true then nonsense",
                 "if true {\nnonsense\n}",
+                "if true then if false then echo a\nelse nonsense",
             )) {
                 val error = assertFailsWith<WslRuntimeException>(script) { backgroundScope.runScript(script) }
                 assertEquals("Invalid command \"nonsense\" on line 2", error.reason)

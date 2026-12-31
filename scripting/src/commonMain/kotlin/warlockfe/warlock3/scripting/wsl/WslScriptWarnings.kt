@@ -49,19 +49,24 @@ internal fun List<WslLine>.warnings(): List<String> {
         linesByProblem.getOrPut(problem) { mutableListOf() } += lineNumber
     }
 
-    for (line in this) {
-        when (val statement = line.statement) {
+    fun check(
+        lineNumber: Int,
+        statement: WslStatement,
+    ) {
+        when (statement) {
             is WslStatement.WslCommand -> {
-                check(line.lineNumber, statement.knownText())
+                check(lineNumber, statement.knownText())
             }
 
             is WslStatement.If -> {
-                statement.branches.forEach { it.command?.let { command -> check(it.line + 1, command.knownText()) } }
+                statement.branches.forEach { it.command?.let { command -> check(it.line + 1, command) } }
             }
 
             is WslStatement.Jump -> {}
         }
     }
+
+    forEach { check(it.lineNumber, it.statement) }
     return linesByProblem.map { (problem, lines) ->
         "Warning: $problem (${if (lines.size == 1) "line" else "lines"} ${lines.joinToString()})"
     }

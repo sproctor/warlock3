@@ -50,7 +50,13 @@ class WslScriptWarningsTest {
     @Test
     fun everyBranchOfAnIfIsChecked() =
         check(
-            "if true then aa\nelseif true then bb\nelse cc" to
+            "if true then aa\nelse if true then bb\nelse cc" to
+                listOf(
+                    "Warning: unknown command \"aa\" (line 1)",
+                    "Warning: unknown command \"bb\" (line 2)",
+                    "Warning: unknown command \"cc\" (line 3)",
+                ),
+            "if true then if true then aa\nelse bb\nelse cc" to
                 listOf(
                     "Warning: unknown command \"aa\" (line 1)",
                     "Warning: unknown command \"bb\" (line 2)",

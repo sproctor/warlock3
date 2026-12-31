@@ -42,7 +42,7 @@ internal const val LABEL_ERROR = "labelError"
 
 sealed class WslStatement {
     /**
-     * An `if` with every `elseif` and `else` that belongs to it. Lines are indexes into the script, and [end] is
+     * An `if` with every `else if` and `else` that belongs to it. Lines are indexes into the script, and [end] is
      * the one after the whole statement.
      */
     data class If(
@@ -51,12 +51,12 @@ sealed class WslStatement {
     ) : WslStatement() {
         /**
          * What to do when [condition] holds, or when no branch before it did if that is null: run
-         * [command], or the block that starts after [line] if that is null.
+         * [command], which is another `if` or a [WslCommand], or the block that starts after [line] if that is null.
          */
         data class Branch(
             val line: Int,
             val condition: WslExpression?,
-            val command: WslCommand?,
+            val command: WslStatement?,
         )
 
         override suspend fun execute(context: WslContext) {
@@ -76,7 +76,7 @@ sealed class WslStatement {
         }
     }
 
-    /** The `}` of a block, which goes past any `elseif` or `else` after it. */
+    /** The `}` of a block, which goes past any `else if` or `else` after it. */
     data class Jump(
         val target: Int,
     ) : WslStatement() {

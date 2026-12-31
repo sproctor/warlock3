@@ -141,9 +141,10 @@ class WslScriptParseTest {
             "if false then echo a\nlabel:\nelse echo b",
             "if false {\nelse echo b\n}",
             "if false {\n} else {\n} else {\n}",
-            "elseif true then echo a",
-            "if false then echo a\nelse echo b\nelseif true then echo c",
-            "if false {\n} else {\n} elseif true {\n}",
+            "else if true then echo a",
+            "if false then echo a\nelse echo b\nelse if true then echo c",
+            "if false {\n} else {\n} else if true {\n}",
+            "if true then if true then echo a\nelse echo b\nelse echo c\nelse echo d",
         )) {
             assertFailsWith<WslParseException>(script) { parse("badelse", script) }
         }
@@ -159,15 +160,13 @@ class WslScriptParseTest {
                 "if 1 = then echo yes" to "Syntax error: line 1: expected a value at: then echo yes",
                 "echo %{1 + 2" to "Syntax error: line 1: expected \"}\" at: the end of the line",
                 "echo %{1.2.3}" to "Syntax error: line 1: \"1.2.3\" is not a number at: }",
-                "if true then if true then put a" to
-                    "Syntax error: line 1: an \"if\" can't follow \"then\", put it in \"{ }\" at: if true then put a",
-                "if true then {\n}" to "Syntax error: line 1: \"{\" can't follow \"then\", use it in place of \"then\" at: {",
-                "if true then put a\nelse if true then put b" to
-                    "Syntax error: line 2: \"else if\" has to be written \"elseif\" at: if true then put b",
-                "if true {\n} else if true {\n}" to
-                    "Syntax error: line 2: \"else if\" has to be written \"elseif\" at: if true {",
+                "if true then if true put a" to "Syntax error: line 1: expected \"then\" or \"{\" at: put a",
+                "if true then if true then {\nput a" to "Syntax error: line 1: \"{\" without a \"}\" after it",
+                "if true then put a\nelse if true put b" to
+                    "Syntax error: line 2: expected \"then\" or \"{\" at: put b",
+                "if true then { put a }" to "Syntax error: line 1: expected nothing after \"{\" at: put a }",
                 "if true { put a }" to "Syntax error: line 1: expected nothing after \"{\" at: put a }",
-                "if true {\n} put a" to "Syntax error: line 2: expected \"elseif\", \"else\" or nothing after \"}\" at: put a",
+                "if true {\n} put a" to "Syntax error: line 2: expected \"else\" or nothing after \"}\" at: put a",
                 "if true {\n}\n}" to "Syntax error: line 3: \"}\" without a \"{\" before it at: the end of the line",
                 "if true {\n} else {\nput a" to "Syntax error: line 2: \"{\" without a \"}\" after it",
             )
