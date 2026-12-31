@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.dp
 
 // Settings screens repeated these label-plus-control rows inline a dozen times. The control takes
 // `onCheckedChange = null` / `onClick = null` because the surrounding row owns the toggle/select
-// semantics (so tapping the label works too). Shared screens reach RadioRow as WarlockRadioRow, and
-// have WarlockCheckboxRow for checkboxes.
+// semantics (so tapping the label works too). Shared screens reach these as WarlockSwitchRow
+// and WarlockRadioRow, and have WarlockCheckboxRow for checkboxes.
 
 /** A label and a Material [Switch] in a single [toggleable] row. */
 @Composable

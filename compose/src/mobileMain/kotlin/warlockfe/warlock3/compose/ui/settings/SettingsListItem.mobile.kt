@@ -32,8 +32,8 @@ import warlockfe.warlock3.compose.generated.resources.keyboard_double_arrow_up
 @Composable
 actual fun SettingsListItem(
     headline: String,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
     modifier: Modifier,
     supporting: String?,
     leading: (@Composable () -> Unit)?,
@@ -44,11 +44,15 @@ actual fun SettingsListItem(
         supportingContent = supporting?.let { @Composable { Text(it) } },
         trailingContent = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(onClick = onEdit) {
-                    Icon(painter = painterResource(Res.drawable.edit), contentDescription = "Edit")
+                onEdit?.let {
+                    IconButton(onClick = it) {
+                        Icon(painter = painterResource(Res.drawable.edit), contentDescription = "Edit")
+                    }
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(painter = painterResource(Res.drawable.delete), contentDescription = "Delete")
+                onDelete?.let {
+                    IconButton(onClick = it) {
+                        Icon(painter = painterResource(Res.drawable.delete), contentDescription = "Delete")
+                    }
                 }
             }
         },

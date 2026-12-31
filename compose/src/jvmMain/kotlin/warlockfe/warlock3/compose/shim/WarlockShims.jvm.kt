@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.jewel.foundation.theme.JewelTheme
@@ -109,6 +110,16 @@ actual fun WarlockCheckboxRow(
 }
 
 @Composable
+actual fun WarlockSwitchRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    text: String,
+    modifier: Modifier,
+) {
+    WarlockCheckboxRow(checked = checked, onCheckedChange = onCheckedChange, text = text, modifier = modifier)
+}
+
+@Composable
 actual fun WarlockRadioRow(
     selected: Boolean,
     onClick: () -> Unit,
@@ -145,6 +156,7 @@ actual fun WarlockLabeledTextField(
     modifier: Modifier,
     error: String?,
     hint: String?,
+    keyboardType: KeyboardType,
 ) {
     LabeledField(label, modifier) {
         WarlockTextField(state = state, modifier = Modifier.fillMaxWidth())

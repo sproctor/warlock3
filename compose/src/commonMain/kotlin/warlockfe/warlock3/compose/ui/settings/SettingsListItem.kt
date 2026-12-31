@@ -5,13 +5,13 @@ import androidx.compose.ui.Modifier
 
 /**
  * A row of a settings list: what it is ([headline], with [supporting] under it), and its Edit and
- * Delete buttons. [leading] goes before the headline.
+ * Delete buttons, each left out when null. [leading] goes before the headline.
  */
 @Composable
 expect fun SettingsListItem(
     headline: String,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier,
     supporting: String? = null,
     leading: (@Composable () -> Unit)? = null,
