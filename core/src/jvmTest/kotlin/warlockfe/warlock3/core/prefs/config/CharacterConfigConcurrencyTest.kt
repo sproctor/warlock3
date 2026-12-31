@@ -50,8 +50,8 @@ class CharacterConfigConcurrencyTest {
             instanceB.load()
 
             // A writes. B's in-memory snapshot is now stale (it never saw A's write).
-            instanceA.mutate(GLOBAL_CHARACTER_ID, addHighlight("a", "apple"))
-            instanceB.mutate(GLOBAL_CHARACTER_ID, addHighlight("b", "banana"))
+            instanceA.mutate(GLOBAL_CHARACTER_ID, transform = addHighlight("a", "apple"))
+            instanceB.mutate(GLOBAL_CHARACTER_ID, transform = addHighlight("b", "banana"))
 
             // A fresh load sees BOTH highlights: B re-read A's write before applying its own.
             val reloaded = CharacterConfigStore(configDir, fs)

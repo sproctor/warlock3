@@ -51,6 +51,12 @@ internal class TomlFileStore<T>(
     // builds on memory: reading the file back would undo the user's change.
     private var unsaved = false
 
+    // While [unsaved], what the file held when the first save failed, or null if there was none.
+    private var lastInFile: T? = null
+
+    // While [unsaved], what to call once memory is saved.
+    private val whenSaved = mutableListOf<() -> Unit>()
+
     // A StateFlow already conflates and only emits distinct values, so it's returned as-is.
     fun observe(): Flow<T> = state
 
@@ -69,8 +75,15 @@ internal class TomlFileStore<T>(
         }
     }
 
-    /** Returns whether the change was saved; one that was not is still made in memory. */
-    suspend fun mutate(transform: (T) -> T): Boolean {
+    /**
+     * Returns whether the change was saved; one that was not is still made in memory. [onSaved] is
+     * called once it is saved: before this returns, or by the later [mutate] that does it. It never is
+     * if the file is changed by someone else before that.
+     */
+    suspend fun mutate(
+        onSaved: (() -> Unit)? = null,
+        transform: (T) -> T,
+    ): Boolean {
         var saved = false
         writeMutex.withLock {
             withFileLock(lockFile()) {
@@ -79,6 +92,7 @@ internal class TomlFileStore<T>(
                 val base = onDisk?.second?.takeUnless { unsaved } ?: state.value
                 val updated = transform(base)
                 state.value = updated
+                if (onSaved != null) whenSaved += onSaved
                 saved = persist(updated)
             }
         }
@@ -92,9 +106,15 @@ internal class TomlFileStore<T>(
     suspend fun reloadIfChanged() {
         writeMutex.withLock {
             val read = readFile() ?: return@withLock
+            if (unsaved) {
+                // A save of ours from before the one that failed can be noticed only now. That is no
+                // news, and reading it back would undo the change that is still to be saved.
+                if (read.second == lastInFile) return@withLock
+                unsaved = false
+                whenSaved.clear()
+            }
             if (state.value != read.second) {
                 template = read.first
-                unsaved = false
                 state.value = read.second
             }
         }
@@ -129,14 +149,23 @@ internal class TomlFileStore<T>(
         }.getOrNull()
     }
 
-    private fun persist(config: T): Boolean =
-        settingsProblems
-            .reportingSave(path, what = path.name) {
+    private fun persist(config: T): Boolean {
+        val saved =
+            settingsProblems.reportingSave(path, what = path.name) {
                 fileSystem.ensureParentDir(path)
                 val text = toml.encodeWithTemplate(serializer, config, template, elementKey)
                 fileSystem.writeTextAtomically(path, text)
                 template = toml.parseToTomlTable(text)
-            }.also { unsaved = !it }
+            }
+        if (saved) {
+            whenSaved.forEach { it() }
+            whenSaved.clear()
+        } else if (!unsaved) {
+            lastInFile = readFile()?.second
+        }
+        unsaved = !saved
+        return saved
+    }
 
     private fun lockFile(): Path = Path(path.parent ?: path, path.name + ".lock")
 }

@@ -1,5 +1,6 @@
 package warlockfe.warlock3.core.prefs.config
 
+import dev.eav.tomlkt.Toml
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -133,6 +134,115 @@ class ConfigWriteFailureTest {
             store.setVariable("health", "97")
             assertNotNull(problems.current.value)
             Unit
+        }
+
+    @Test
+    fun aFailureElsewhereIsReported_thoughTheFirstFileIsStillBroken() =
+        runBlocking {
+            val store = characterStore()
+            val client = clientStore()
+            breakWrites(variablesFile)
+            store.setVariable("health", "100")
+            problems.dismiss()
+            client.mutateClient { it.copy(theme = "DARK") }
+
+            breakWrites(Path(dir, "client.toml"))
+            client.mutateClient { it.copy(theme = "LIGHT") }
+
+            assertEquals("Warlock could not save client.toml.", problems.current.value?.headline)
+        }
+
+    /** The same while the first report is still on screen, where the second one can't be shown. */
+    @Test
+    fun aFailureBehindAReportIsReportedOnceThatIsDismissed() =
+        runBlocking {
+            val store = characterStore()
+            val client = clientStore()
+            breakWrites(variablesFile)
+            breakWrites(Path(dir, "client.toml"))
+            store.setVariable("health", "100")
+            client.mutateClient { it.copy(theme = "DARK") }
+            // Something else does save, so this isn't a disk that takes nothing.
+            store.mutate(character) { it.copy(settings = it.settings.copy(typeahead = 3)) }
+
+            problems.dismiss()
+            store.setVariable("health", "99")
+            assertNull(problems.current.value)
+            client.mutateClient { it.copy(theme = "LIGHT") }
+
+            assertEquals("Warlock could not save client.toml.", problems.current.value?.headline)
+        }
+
+    @Test
+    fun aDiskThatTakesNothingIsReportedOnce() =
+        runBlocking {
+            val store = characterStore()
+            val client = clientStore()
+            breakWrites(variablesFile)
+            breakWrites(Path(dir, "client.toml"))
+            store.setVariable("health", "100")
+            problems.dismiss()
+
+            client.mutateClient { it.copy(theme = "DARK") }
+
+            assertNull(problems.current.value)
+        }
+
+    /** The watcher can tell of a save of ours only after the next one has failed. */
+    @Test
+    fun hearingOfAnEarlierSaveDoesNotUndoAChangeThatWasNotSaved() =
+        runBlocking {
+            val store = characterStore()
+            store.setVariable("health", "50")
+            breakWrites(variablesFile)
+            store.setVariable("health", "100")
+
+            store.reloadFile(variablesFile)
+            assertEquals("100", store.current(character).variables["health"])
+
+            // And it is still waiting to be saved.
+            mendWrites(variablesFile)
+            store.mutate(character) { it.copy(settings = it.settings.copy(typeahead = 3)) }
+            assertEquals("100", characterStore().current(character).variables["health"])
+        }
+
+    @Test
+    fun hearingOfSomeoneElsesSaveTakesIt() =
+        runBlocking {
+            val store = characterStore()
+            store.setVariable("health", "50")
+            breakWrites(variablesFile)
+            store.setVariable("health", "100")
+
+            java.io.File(variablesFile.toString()).writeText("[variables]\nhealth = \"7\"\n")
+            store.reloadFile(variablesFile)
+
+            assertEquals("7", store.current(character).variables["health"])
+        }
+
+    @Test
+    fun theSameGoesForAnAppSettingsFile() =
+        runBlocking {
+            val file = Path(dir, "client.toml")
+            val store =
+                TomlFileStore(
+                    path = file,
+                    fileSystem = fs,
+                    serializer = ClientConfig.serializer(),
+                    toml = Toml { ignoreUnknownKeys = true },
+                    default = ClientConfig(),
+                    settingsProblems = problems,
+                )
+            store.mutate { it.copy(theme = "LIGHT") }
+            breakWrites(file)
+            store.mutate { it.copy(theme = "DARK") }
+
+            store.reloadIfChanged()
+            assertEquals("DARK", store.current().theme)
+
+            java.io.File(file.toString()).writeText("theme = \"AUTO\"\n")
+            store.reloadIfChanged()
+            assertEquals("AUTO", store.current().theme)
         }
 }
 

@@ -1,8 +1,11 @@
 package warlockfe.warlock3.core.prefs.config
 
+import co.touchlab.kermit.Logger
 import kotlinx.io.IOException
+import kotlinx.io.buffered
 import kotlinx.io.files.FileSystem
 import kotlinx.io.files.Path
+import kotlinx.io.writeString
 import warlockfe.warlock3.core.prefs.dao.AliasDao
 import warlockfe.warlock3.core.prefs.dao.AlterationDao
 import warlockfe.warlock3.core.prefs.dao.CharacterDao
@@ -38,9 +41,10 @@ import warlockfe.warlock3.core.text.FontConfig
  * a failure to read leaves the files alone however often it is retried, and what is already in the
  * files wins over the row it came from.
  *
- * A file that cannot be written fails the migration only once everything else has been written, and
- * [pendingFile] then lists what was. The next launch leaves that alone: writing it again would bring
- * back whatever the user had since deleted.
+ * A file that cannot be written fails the migration only once everything else has been written.
+ * [pendingFile] lists each part as it is written, also one that [store] or [clientConfigStore] only
+ * manages to save later, long after the migration gave up on it. The next launch leaves those alone:
+ * writing one again would bring back whatever the user had since deleted.
  */
 class ConfigMigration(
     private val store: CharacterConfigStore,
@@ -70,14 +74,16 @@ class ConfigMigration(
         if (fileSystem.metadataOrNull(clientConfigFile) != null && fileSystem.metadataOrNull(pendingFile) == null) return
         if (fileSystem.metadataOrNull(pendingFile) == null) {
             fileSystem.ensureParentDir(pendingFile)
-            fileSystem.sink(pendingFile).close()
+            fileSystem.sink(pendingFile).buffered().use {
+                it.writeString("# Settings that have been moved here from Warlock's database. Deleted when all of them have.")
+            }
         }
         val done =
             fileSystem
                 .readTextOrNullIfAbsent(pendingFile)
                 .orEmpty()
                 .lines()
-                .toMutableSet()
+                .toSet()
 
         val characters = characterDao.getAll()
         val configs = (listOf(GLOBAL_CHARACTER_ID) + characters.map { it.id }).distinct().map { readCharacter(it) }
@@ -89,28 +95,36 @@ class ConfigMigration(
         // Writes one part, unless an earlier launch already did.
         suspend fun part(
             name: String,
-            write: suspend () -> Boolean,
+            write: suspend (onSaved: () -> Unit) -> Boolean,
         ) {
             if (name in done) return
-            if (write()) done += name else failed += name
+            if (!write { recordDone(name) }) failed += name
         }
         for (config in configs) {
             for ((section, merge) in mergesOf(config)) {
-                part("${config.character} $section") { store.mutate(config.character, merge) }
+                part("${config.character} $section") { onSaved -> store.mutate(config.character, onSaved, merge) }
             }
         }
-        part("client") { writeClientSettings(clientSettings) }
-        part("connections") {
+        part("client") { onSaved -> writeClientSettings(clientSettings, onSaved) }
+        part("connections") { onSaved ->
             writeConnectionsAndCharacters(
+                onSaved = onSaved,
                 connections = connections,
                 characters = characters.map { CharacterEntry(id = it.id, gameCode = it.gameCode, name = it.name) },
             )
         }
-        if (failed.isNotEmpty()) {
-            fileSystem.writeTextAtomically(pendingFile, done.joinToString("\n"))
-            throw IOException("Could not write the migrated settings: ${failed.joinToString()}")
-        }
+        if (failed.isNotEmpty()) throw IOException("Could not write the migrated settings: ${failed.joinToString()}")
         fileSystem.delete(pendingFile)
+    }
+
+    /**
+     * Adds to [pendingFile] that the part called [name] is written. Added at the end, because on a full
+     * disk that fits where a new version of the file would not.
+     */
+    private fun recordDone(name: String) {
+        runCatching {
+            fileSystem.sink(pendingFile, append = true).buffered().use { it.writeString("\n$name") }
+        }.onFailure { Logger.e(it) { "Could not record that $name was migrated" } }
     }
 
     private suspend fun readCharacter(id: String): CharacterConfig {
@@ -204,12 +218,15 @@ class ConfigMigration(
         )
     }
 
-    private suspend fun writeClientSettings(legacy: Map<String, String?>): Boolean {
+    private suspend fun writeClientSettings(
+        legacy: Map<String, String?>,
+        onSaved: () -> Unit,
+    ): Boolean {
         val defaults = ClientConfig()
 
         // Always write (even when there's nothing to migrate) so client.toml exists afterward and
         // acts as the "already migrated" guard on the next launch.
-        return clientConfigStore.mutateClient { current ->
+        return clientConfigStore.mutateClient(onSaved) { current ->
             // These have no "unset" to tell a choice from the default by, only a different value.
             fun flag(
                 key: String,
@@ -233,9 +250,10 @@ class ConfigMigration(
     private suspend fun writeConnectionsAndCharacters(
         connections: List<ConnectionConfig>,
         characters: List<CharacterEntry>,
+        onSaved: () -> Unit,
     ): Boolean {
         if (connections.isEmpty() && characters.isEmpty()) return true
-        return clientConfigStore.mutateConnections { current ->
+        return clientConfigStore.mutateConnections(onSaved) { current ->
             current.copy(
                 characters = current.characters.plusMissing(characters) { it.id },
                 connections = current.connections.plusMissing(connections) { it.id },
