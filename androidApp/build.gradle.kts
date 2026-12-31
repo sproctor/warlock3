@@ -14,14 +14,22 @@ val resolvedReleaseVersion: String =
         ?: project.version.toString().takeIf { it != "unspecified" }
         ?: "0.0.0"
 
-// Play requires a monotonically increasing integer versionCode. The old semver-derived
-// scheme (major*1_000_000 + minor*1_000 + patch) couldn't distinguish beta builds of the
-// same version, so every 3.1.0-beta.* mapped to 3_001_000 and Play rejected re-uploads.
-// Instead, count commits (which only grows) and offset past the highest code that scheme
-// ever produced so every new build outranks it and each commit bumps the code.
-val versionCodeBaseline = 3_000_000
-val derivedVersionCode: Int =
-    run {
+// Play requires every upload's versionCode to be unique, and updates people only to a higher one.
+// It comes from the version, so that releases rank the same whichever branch they are built from:
+// 3.1.3 stays below every 3.2.0 beta, and 3.2.0 comes above them all. The digits are major, minor
+// (2), patch (3) and beta number (3), which is 999 for a stable release: 3.2.0-beta.9 is 302000009.
+val releaseVersionCode: Int? =
+    Regex("""([1-9]|1\d|20)\.(\d{1,2})\.(\d{1,3})(?:-beta\.(\d{1,3}))?""")
+        .matchEntire(resolvedReleaseVersion)
+        ?.destructured
+        ?.let { (major, minor, patch, beta) ->
+            major.toInt() * 100_000_000 + minor.toInt() * 1_000_000 + patch.toInt() * 1_000 +
+                (beta.toIntOrNull() ?: 999)
+        }
+
+// Any other build counts commits, which puts it below every release.
+val developmentVersionCode: Int
+    get() {
         val commitCount =
             try {
                 providers
@@ -34,7 +42,7 @@ val derivedVersionCode: Int =
             } catch (_: Exception) {
                 null
             } ?: 0
-        versionCodeBaseline + commitCount
+        return 3_000_000 + commitCount
     }
 
 android {
@@ -62,7 +70,7 @@ android {
                 .get()
                 .toInt()
         applicationId = "warlockfe.warlock3"
-        versionCode = derivedVersionCode
+        versionCode = releaseVersionCode ?: developmentVersionCode
         versionName = resolvedReleaseVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
