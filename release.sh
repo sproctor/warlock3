@@ -143,13 +143,15 @@ git push origin "$TAG"
 
 if [[ "$PROD" == "1" ]]; then
   channel="production"
+  play_track="production"
 else
   channel="beta"
+  play_track="internal"
 fi
 
 echo "Pushed $TAG."
 echo "  Desktop: build and publish the ${channel} Linux (amd64/arm64), Windows,"
 echo "           and macOS (arm64/intel) packages as a GitHub release."
-echo "  Android: build an AAB and upload it to the Play internal track"
+echo "  Android: build an AAB and upload it to the Play ${play_track} track"
 echo "           (skipped unless the PUBLISH_ANDROID repo variable is true)."
 echo "Watch: https://github.com/sproctor/warlock3/actions"

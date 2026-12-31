@@ -120,8 +120,9 @@ Windows, DMG + Zip for macOS, and Deb/AppImage/Tar for Linux, with Azure Trusted
 Signing on Windows and Developer ID signing + notarization on macOS. The
 workflow builds a matrix of Linux amd64/arm64, Windows amd64, and macOS
 arm64/intel, then publishes them as a GitHub release. An Android job builds an
-AAB and uploads to the Play internal track, gated on the `PUBLISH_ANDROID` repo
-variable.
+AAB and uploads it to Play, stable releases to the production track and betas to the
+internal one, gated on the `PUBLISH_ANDROID` repo variable. Its `versionCode` comes from the
+version (`androidApp/build.gradle.kts`), so a 3.1.x release ranks below the 3.2 betas.
 
 The in-app updater (`potassium-updater`) is fed by YAML manifests that are
 distributed as assets on each GitHub release, alongside the binaries: `latest.yml`,
