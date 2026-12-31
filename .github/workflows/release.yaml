@@ -325,3 +325,69 @@ jobs:
           artifacts-path: artifacts
           tag: ${{ env.TAG }}
           release-type: ${{ env.RELEASE_TYPE }}
+
+  # Sentry only creates a release by itself when an app first reports in. On desktop that takes a
+  # crash, so a version nobody has crashed yet is missing there. The names must match the release
+  # that SentryCrashReporter sets, "<platform>@<version>". A job of its own, so it can be re-run
+  # without republishing anything.
+  sentry:
+    name: Create Sentry releases
+    needs: [publish, android]
+    if: ${{ !cancelled() && (needs.publish.result == 'success' || needs.android.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    env:
+      RELEASE_VERSION: ${{ github.ref_name }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Normalize version for manual runs
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Exact match: a commit past its nearest tag would overwrite that tag's release.
+          tag="$(git describe --tags --exact-match)"
+          echo "RELEASE_VERSION=$tag" >> "$GITHUB_ENV"
+
+      # Creating a release that Sentry already has updates it, so a re-run is safe.
+      - name: Create Sentry releases
+        shell: bash
+        env:
+          # An organization token (scope org:ci) from the warlock-fe Sentry organization.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          DESKTOP_RESULT: ${{ needs.publish.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::warning::No SENTRY_AUTH_TOKEN secret, so no Sentry release was created"
+            exit 0
+          fi
+          create_release() {
+            local response
+            response=$(jq -n \
+              --arg version "$1@${RELEASE_VERSION#v}" \
+              --arg ref "$GITHUB_SHA" \
+              --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$RELEASE_VERSION" \
+              --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              '{version: $version, projects: ["desktop"], ref: $ref, url: $url, dateReleased: $date}' |
+              curl --fail-with-body --silent --show-error --retry 5 --retry-all-errors --max-time 30 \
+                -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" \
+                -H "Content-Type: application/json" \
+                --data-binary @- \
+                "https://sentry.io/api/0/organizations/warlock-fe/releases/") || {
+              echo "::error::Sentry did not create $1@${RELEASE_VERSION#v}: $response"
+              return 1
+            }
+            echo "Created Sentry release $1@${RELEASE_VERSION#v}"
+          }
+          # Both platforms report into the one Sentry project, which is named "desktop".
+          if [ "$DESKTOP_RESULT" = success ]; then create_release desktop; fi
+          if [ "$ANDROID_RESULT" = success ]; then create_release android; fi
