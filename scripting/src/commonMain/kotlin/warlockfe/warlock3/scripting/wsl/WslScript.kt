@@ -37,19 +37,50 @@ data class WslLine(
     val statement: WslStatement,
 )
 
+/** Where a goto goes when there is no such label. */
+internal const val LABEL_ERROR = "labelError"
+
 sealed class WslStatement {
-    data class ConditionalStatement(
-        val condition: WslExpression,
-        val ifCommand: WslCommand,
-        val elseCommand: WslCommand?,
+    /**
+     * An `if` with every `else if` and `else` that belongs to it. Lines are indexes into the script, and [end] is
+     * the one after the whole statement.
+     */
+    data class If(
+        val branches: List<Branch>,
+        val end: Int,
     ) : WslStatement() {
+        /**
+         * What to do when [condition] holds, or when no branch before it did if that is null: run
+         * [command], which is another `if` or a [WslCommand], or the block that starts after [line] if that is null.
+         */
+        data class Branch(
+            val line: Int,
+            val condition: WslExpression?,
+            val command: WslStatement?,
+        )
+
         override suspend fun execute(context: WslContext) {
-            if (condition.getValue(context).toBoolean()) {
-                ifCommand.execute(context)
-            } else {
-                elseCommand?.execute(context)
+            for (branch in branches) {
+                // An error in the condition or the command is then reported on the right line.
+                context.enterLine(branch.line)
+                if (branch.condition == null || branch.condition.getValue(context).toBoolean()) {
+                    if (branch.command != null) {
+                        // First, as the command can itself go somewhere.
+                        context.goto(end)
+                        branch.command.execute(context)
+                    }
+                    return
+                }
             }
+            context.goto(end)
         }
+    }
+
+    /** The `}` of a block, which goes past any `else if` or `else` after it. */
+    data class Jump(
+        val target: Int,
+    ) : WslStatement() {
+        override suspend fun execute(context: WslContext) = context.goto(target)
     }
 
     data class WslCommand(

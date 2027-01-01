@@ -10,9 +10,13 @@ class WslFrame(
     private val localVariables = mutableMapOf<String, WslValue>()
 
     fun nextLine(): Int {
-        currentLine = nextLine
-        nextLine++
+        enterLine(nextLine)
         return currentLine
+    }
+
+    fun enterLine(index: Int) {
+        currentLine = index
+        nextLine = index + 1
     }
 
     fun goto(index: Int) {

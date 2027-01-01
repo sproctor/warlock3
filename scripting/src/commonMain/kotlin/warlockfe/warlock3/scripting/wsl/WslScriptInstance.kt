@@ -64,6 +64,9 @@ class WslScriptInstance(
             scope.launch {
                 try {
                     lines = script.parse()
+                    lines.warnings().forEach {
+                        client.print(StyledString(text = it, styles = listOf(WarlockStyle.Error)))
+                    }
                     val context =
                         WslContext(
                             client = client,

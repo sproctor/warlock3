@@ -1,11 +1,16 @@
 package warlockfe.warlock3.scripting.wsl
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.files.SystemFileSystem
+import warlockfe.warlock3.core.prefs.repositories.VariableRepository
 import warlockfe.warlock3.scripting.deleteTestTempPaths
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /**
  * End-to-end coverage of whole scripts: each test parses a small example script, runs it through
@@ -117,6 +122,252 @@ class WslScriptTest {
                     """.trimIndent(),
                 )
             assertEquals("small", ctx.lookupVariable("size")?.toText())
+        }
+
+    /** What [script] echoes when `n` is each of 1 to 4. */
+    private suspend fun CoroutineScope.echoesFor(script: String): List<String> =
+        (1..4).map { n ->
+            val client = FakeWarlockClient()
+            runScript("var n $n\n${script.trimIndent()}", client)
+            client.printed.joinToString(" ") { it.toText() }
+        }
+
+    @Test
+    fun oneBranchOfAnIfRuns() =
+        runTest {
+            val blocks =
+                """
+                if n = 1 { # a comment
+                    echo a
+
+                    echo b
+                } else if (n = 2) {
+                    echo c
+                }
+
+                # another comment
+                else if n = 3 then echo d
+                else {
+                    echo e
+                }
+                echo end
+                """
+            assertEquals(listOf("a b end", "c end", "d end", "e end"), backgroundScope.echoesFor(blocks))
+            val lines =
+                """
+                if n = 1 then echo a
+                else if n = 2 then echo b
+                else if n = 3 then echo c
+                echo end
+                """
+            assertEquals(listOf("a end", "b end", "c end", "end"), backgroundScope.echoesFor(lines))
+        }
+
+    @Test
+    fun aColonInAnElseIfDoesNotMakeALabel() =
+        runTest {
+            val script =
+                """
+                if("a:%n" = "a:1") then echo a
+                else if("a:%n" = "a:2") then echo b
+                else if("a:%n" = "a:3") {
+                    echo c
+                }else if("a:%n" = "a:4") {
+                    echo d
+                }
+                """
+            assertEquals(listOf("a", "b", "c", "d"), backgroundScope.echoesFor(script))
+        }
+
+    @Test
+    fun anElseGoesWithTheIfItFollows() =
+        runTest {
+            val inner =
+                """
+                if n > 1 {
+                    if n > 2 {
+                        if n > 3 then echo a
+                        else echo b
+                    }
+                    else echo c
+                }
+                echo end
+                """
+            assertEquals(listOf("end", "c end", "b end", "a end"), backgroundScope.echoesFor(inner))
+            val outer =
+                """
+                if n > 1 {
+                    if n > 2 then echo a
+                } else echo b
+                """
+            assertEquals(listOf("b", "", "a", "a"), backgroundScope.echoesFor(outer))
+        }
+
+    @Test
+    fun aBlockCanFollowThen() =
+        runTest {
+            val script =
+                """
+                if n = 1 then {
+                    echo a
+                } else if n = 2 then {
+                    echo b
+                } else {
+                    echo c
+                }
+                echo end
+                """
+            assertEquals(listOf("a end", "b end", "c end", "c end"), backgroundScope.echoesFor(script))
+        }
+
+    @Test
+    fun anIfCanFollowThen() =
+        runTest {
+            val commands =
+                """
+                if n > 1 then if n > 2 then if n > 3 then echo a
+                echo end
+                """
+            assertEquals(listOf("end", "end", "end", "a end"), backgroundScope.echoesFor(commands))
+            val oneElse =
+                """
+                if n > 1 then if n > 2 then echo a
+                else echo b
+                echo end
+                """
+            assertEquals(listOf("end", "b end", "a end", "a end"), backgroundScope.echoesFor(oneElse))
+            // The first else goes with the nearest if, and the second with the one before it.
+            val lines =
+                """
+                if n > 1 then if n > 3 then echo a
+                else if n > 2 then echo b
+                else echo c
+                else echo d
+                echo end
+                """
+            assertEquals(listOf("d end", "c end", "b end", "a end"), backgroundScope.echoesFor(lines))
+            val blocks =
+                """
+                if n > 1 then if n > 3 {
+                    echo a
+                } else if n > 2 then {
+                    echo b
+                } else {
+                    echo c
+                } else {
+                    echo d
+                }
+                echo end
+                """
+            assertEquals(listOf("d end", "c end", "b end", "a end"), backgroundScope.echoesFor(blocks))
+            val inBlock =
+                """
+                if n > 1 then {
+                    if n > 2 then if n > 3 then echo a
+                } else echo b
+                echo end
+                """
+            assertEquals(listOf("b end", "end", "end", "a end"), backgroundScope.echoesFor(inBlock))
+        }
+
+    @Test
+    fun aScriptCanGoIntoAndOutOfABlock() =
+        runTest {
+            val script =
+                """
+                if n = 1 then goto inside
+                if n = 2 {
+                    gosub sub
+                    echo back
+                    goto done
+                } else if n = 3 {
+                    inside: echo inside
+                } else {
+                    echo else
+                }
+                echo after
+                done: echo done
+                exit
+                sub:
+                if true {
+                    echo sub
+                    return
+                }
+                """
+            assertEquals(
+                listOf("inside after done", "sub back done", "inside after done", "else after done"),
+                backgroundScope.echoesFor(script),
+            )
+        }
+
+    @Test
+    fun aBlockCanBeALoop() =
+        runTest {
+            val ctx = backgroundScope.runScript("loop: if c < 5 {\ncounter add 1\ngoto loop\n}")
+            assertEquals("5", ctx.lookupVariable("c")?.toText())
+        }
+
+    /** Runs [script] as the app does, and returns the client it ran in. */
+    private suspend fun startScript(script: String): FakeWarlockClient {
+        val client = FakeWarlockClient()
+        val stopped = CompletableDeferred<Unit>()
+        WslScriptInstance(
+            id = 1,
+            name = "test",
+            file = null,
+            variableRepository = VariableRepository(newTestConfigStore()),
+            highlightRepository = FakeHighlightRepository(),
+            nameRepository = FakeNameRepository(),
+            scriptManager = FakeScriptManager(),
+            soundPlayer = FakeSoundPlayer(),
+            fileSystem = SystemFileSystem,
+            content = script,
+        ).start(client, "", onStop = { stopped.complete(Unit) }, commandHandler = { client.sendCommand(it) })
+        stopped.await()
+        return client
+    }
+
+    @Test
+    fun aScriptWithWarningsStillRuns() =
+        runTest {
+            val client = startScript("put a\nexit\npt north\ngoto nowhere")
+            assertEquals(listOf("a"), client.sentCommands)
+            assertEquals(
+                listOf("Warning: unknown command \"pt\" (line 3)", "Warning: there is no label \"nowhere\" (line 4)"),
+                client.printed.map { it.toText() },
+            )
+        }
+
+    @Test
+    fun aScriptWithASyntaxErrorDoesNotStart() =
+        runTest {
+            for ((error, line) in listOf(
+                "if true then if true put b" to 3,
+                "if true then put b\nelse if true put c" to 4,
+                "else if true then put b" to 3,
+                "else put b" to 3,
+                "if true {\nput b" to 3,
+                "}" to 3,
+            )) {
+                // The error is where the script would never get to.
+                val client = startScript("put a\nexit\n$error")
+                assertEquals(emptyList(), client.sentCommands, error)
+                assertContains(client.printed.single().toText(), "Syntax error: line $line:", message = error)
+            }
+        }
+
+    @Test
+    fun anErrorAfterElseIsReportedOnItsOwnLine() =
+        runTest {
+            for (script in listOf(
+                "if false then echo a\nelse nonsense",
+                "if false {\n} else if true then nonsense",
+                "if true {\nnonsense\n}",
+                "if true then if false then echo a\nelse nonsense",
+            )) {
+                val error = assertFailsWith<WslRuntimeException>(script) { backgroundScope.runScript(script) }
+                assertEquals("Invalid command \"nonsense\" on line 2", error.reason)
+            }
         }
 
     @Test
